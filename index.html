@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>De Platenbak — Mijn LP Wishlist</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fraunces (Retro Serif), Plus Jakarta Sans & Space Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: '#F5EFE6',
+                        cardboard: '#EAE0D0',
+                        vinyl: '#1E1B18',
+                        ink: '#2C221E',
+                        walnut: '#5C3A21',
+                        burnt: '#D95D39',
+                        mustard: '#E09F3E',
+                        olive: '#586F49'
+                    },
+                    fontFamily: {
+                        serif: ['Fraunces', 'Georgia', 'serif'],
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Subtiele papierkorrel textuur voor het authentieke retro platenzaak-gevoel */
+        body {
+            background-color: #F5EFE6;
+            color: #2C221E;
+            background-image: radial-gradient(rgba(92, 58, 33, 0.08) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+
+        /* Vinylplaat animatie achter de platenhoes */
+        .vinyl-card-wrapper {
+            perspective: 1000px;
+        }
+
+        .vinyl-disc {
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            background: 
+                radial-gradient(circle at center, #D95D39 0%, #D95D39 14%, #2C221E 14.5%, #2C221E 16%, transparent 16.5%),
+                repeating-radial-gradient(circle at center, #181615 0px, #181615 2px, #262321 3px, #181615 4px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Middelpunt gaatje van de LP */
+        .vinyl-disc::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            background-color: #F5EFE6;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .vinyl-card:hover .vinyl-disc {
+            transform: translateX(28%) rotate(45deg);
+        }
+
+        .album-sleeve {
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+            box-shadow: -4px 6px 16px rgba(44, 34, 30, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+        }
+
+        .vinyl-card:hover .album-sleeve {
+            transform: translateX(-6%) translateY(-2px);
+            box-shadow: -8px 14px 24px rgba(44, 34, 30, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+        }
+
+        /* Subtiele slijtagerand op de platenhoes */
+        .sleeve-wear {
+            background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 62%, rgba(245, 239, 230, 0.14) 70%, rgba(0,0,0,0.12) 100%);
+            pointer-events: none;
+        }
+
+        /* Retro stempel voor 'Gekocht' */
+        .purchased-stamp {
+            border: 3px solid #586F49;
+            color: #586F49;
+            background-color: rgba(245, 239, 230, 0.92);
+            transform: rotate(-11deg);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            letter-spacing: 0.12em;
+        }
+
+        /* Aangepaste scrollbar voor tracklists */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EAE0D0;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #8C6D53;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5C3A21;
+        }
+
+        /* Draaiende LP loader */
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spin-slow 3s linear infinite;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-burnt selection:text-paper">
+
+    <!-- Toast Notificatie (vervangt alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header / Platenzaak Gevel -->
+    <header class="border-b-2 border-walnut/20 bg-cardboard/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <!-- Logo & Titel -->
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-full bg-vinyl flex items-center justify-center shadow-md border-2 border-mustard shrink-0 relative">
+                    <div class="w-4 h-4 rounded-full bg-burnt flex items-center justify-center">
+                        <div class="w-1.5 h-1.5 rounded-full bg-paper"></div>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="font-serif text-2xl sm:text-3xl font-extrabold tracking-tight text-ink leading-none">
+                        De Platenbak
+                    </h1>
+                    <p class="text-xs sm:text-sm text-walnut font-medium mt-0.5">
+                        Jouw persoonlijke LP-wishlist & platenarchief
+                    </p>
+                </div>
+            </div>
+
+            <!-- Zoekbalk voor nieuwe LP's -->
+            <div class="flex-1 max-w-xl w-full">
+                <form id="api-search-form" class="relative flex items-center">
+                    <div class="relative w-full">
+                        <span class="absolute inset-y-0 left-3.5 flex items-center text-walnut/70 pointer-events-none">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                        </span>
+                        <input 
+                            type="text" 
+                            id="api-search-input" 
+                            placeholder="Zoek artiest of album om toe te voegen (bijv. Fleetwood Mac)..." 
+                            class="w-full pl-11 pr-28 py-2.5 bg-paper border-2 border-walnut/30 rounded-xl text-ink placeholder-walnut/50 focus:outline-none focus:border-burnt focus:ring-2 focus:ring-burnt/20 transition text-sm sm:text-base shadow-inner"
+                            autocomplete="off"
+                        >
+                        <button 
+                            type="submit" 
+                            class="absolute right-1.5 top-1.5 bottom-1.5 px-4 bg-burnt hover:bg-[#c24d2b] active:scale-95 text-paper font-semibold text-sm rounded-lg transition shadow-sm cursor-pointer">
+                            Zoeken
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hoofdinhoud -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        
+        <!-- Filter-, Sorteer- & Back-up Balk -->
+        <section class="bg-cardboard/70 border border-walnut/20 rounded-2xl p-3.5 sm:p-4 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+            
+            <!-- Status Filters (Tabs) -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-paper/80 p-1 rounded-xl border border-walnut/15">
+                <button data-filter="all" class="filter-btn active px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer bg-walnut text-paper shadow-sm">
+                    Alle platen <span id="count-all" class="ml-1 text-xs opacity-80 font-mono">(0)</span>
+                </button>
+                <button data-filter="wanted" class="filter-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-walnut hover:bg-walnut/10">
+                    Nog gezocht <span id="count-wanted" class="ml-1 text-xs opacity-80 font-mono">(0)</span>
+                </button>
+                <button data-filter="purchased" class="filter-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-walnut hover:bg-walnut/10">
+                    Gekocht <span id="count-purchased" class="ml-1 text-xs opacity-80 font-mono">(0)</span>
+                </button>
+            </div>
+
+            <!-- Zoeken in eigen bak, Sorteren & Acties -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <!-- Filter binnen eigen lijst -->
+                <div class="relative flex-1 sm:flex-initial min-w-[170px]">
+                    <input 
+                        type="text" 
+                        id="local-filter-input" 
+                        placeholder="Filter in jouw bak..." 
+                        class="w-full px-3 py-1.5 bg-paper border border-walnut/25 rounded-xl text-sm text-ink placeholder-walnut/50 focus:outline-none focus:border-walnut"
+                    >
+                </div>
+
+                <!-- Sorteren -->
+                <select id="sort-select" class="px-3 py-1.5 bg-paper border border-walnut/25 rounded-xl text-sm text-ink font-medium focus:outline-none focus:border-walnut cursor-pointer">
+                    <option value="newest">Nieuwste eerst</option>
+                    <option value="oldest">Oudste eerst</option>
+                    <option value="artist">Artiest (A-Z)</option>
+                    <option value="album">Albumtitel (A-Z)</option>
+                </select>
+
+                <!-- Handmatig toevoegen knop -->
+                <button id="open-manual-btn" title="Handmatig een LP toevoegen" class="px-3 py-1.5 bg-paper hover:bg-mustard/20 border border-walnut/30 text-walnut font-semibold text-sm rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span class="hidden sm:inline">Handmatig</span>
+                </button>
+
+                <!-- Export / Import dropdown of knoppen -->
+                <div class="flex items-center gap-1.5 border-l border-walnut/20 pl-2.5">
+                    <button id="export-btn" title="Exporteer wishlist als JSON back-up" class="p-2 bg-paper hover:bg-walnut/10 border border-walnut/25 text-walnut rounded-xl transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                    </button>
+                    <label title="Importeer JSON back-up" class="p-2 bg-paper hover:bg-walnut/10 border border-walnut/25 text-walnut rounded-xl transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        <input type="file" id="import-input" accept=".json" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- De Platenbak (Grid met LP's) -->
+        <div id="records-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-8 gap-y-10">
+            <!-- LP kaarten worden hier dynamisch gerenderd -->
+        </div>
+
+        <!-- Lege staat -->
+        <div id="empty-state" class="hidden text-center py-16 px-4 bg-cardboard/40 border-2 border-dashed border-walnut/25 rounded-3xl">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-vinyl/10 flex items-center justify-center text-walnut">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                </svg>
+            </div>
+            <h3 class="font-serif text-xl font-bold text-ink mb-1">Je platenbak is nog leeg</h3>
+            <p class="text-sm text-walnut max-w-md mx-auto mb-5">
+                Gebruik de zoekbalk bovenaan om direct te zoeken op artiest of album en voeg je eerste LP toe, of pas je huidige filter aan.
+            </p>
+            <button onclick="document.getElementById('api-search-input').focus()" class="px-5 py-2.5 bg-burnt text-paper font-semibold text-sm rounded-xl hover:bg-[#c24d2b] transition cursor-pointer">
+                Zoek je eerste LP
+            </button>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-walnut/15 py-5 text-center text-xs text-walnut/75 mt-12">
+        <p>De Platenbak &bull; Gegevens worden lokaal in je browser bewaard &bull; Albumdata via iTunes Search API</p>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: API ZOEKRESULTATEN                                           -->
+    <!-- ===================================================================== -->
+    <div id="search-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
+                <div>
+                    <h2 class="font-serif text-xl font-bold text-ink">Zoekresultaten</h2>
+                    <p id="search-query-label" class="text-xs text-walnut mt-0.5">Zoeken in de muziekdatabase...</p>
+                </div>
+                <button id="close-search-modal" class="p-2 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Zoekresultaten Inhoud -->
+            <div id="search-results-body" class="p-5 overflow-y-auto flex-1 space-y-3">
+                <!-- Wordt gevuld met resultaten of laadstatus -->
+            </div>
+
+            <!-- Modal Footer met handmatige fallback -->
+            <div class="px-6 py-3.5 bg-cardboard/60 border-t border-walnut/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-walnut">
+                <span>Staat jouw zeldzame persing er niet tussen?</span>
+                <button id="switch-to-manual-btn" class="font-bold text-burnt hover:underline text-left sm:text-right cursor-pointer">
+                    + Voeg handmatig toe
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: PLATENHOES / INLAY DETAILWEERGAVE                            -->
+    <!-- ===================================================================== -->
+    <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-vinyl/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Bovenbalk -->
+            <div class="px-6 py-3.5 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
+                <span class="font-mono text-xs uppercase tracking-widest text-walnut font-bold">Platenhoes & Tracklist</span>
+                <button id="close-detail-modal" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Inhoud -->
+            <div id="detail-modal-content" class="p-6 overflow-y-auto flex-1">
+                <!-- Dynamisch gevuld -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: HANDMATIG ALBUM TOEVOEGEN                                    -->
+    <!-- ===================================================================== -->
+    <div id="manual-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
+                <h2 class="font-serif text-xl font-bold text-ink">LP Handmatig Toevoegen</h2>
+                <button id="close-manual-modal" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="manual-add-form" class="p-6 overflow-y-auto space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Artiest *</label>
+                    <input type="text" id="manual-artist" required placeholder="Bijv. Pink Floyd" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Albumtitel *</label>
+                    <input type="text" id="manual-album" required placeholder="Bijv. Wish You Were Here" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Albumhoes URL (optioneel)</label>
+                    <input type="url" id="manual-cover" placeholder="https://..." class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Tracklist (optioneel, 1 nummer per regel)</label>
+                    <textarea id="manual-tracks" rows="5" placeholder="Shine On You Crazy Diamond (Parts I–V)&#10;Welcome to the Machine&#10;Have a Cigar&#10;Wish You Were Here" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-sm font-mono text-ink focus:outline-none focus:border-burnt"></textarea>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" id="cancel-manual-btn" class="px-4 py-2 rounded-xl border border-walnut/30 text-walnut font-semibold text-sm hover:bg-walnut/10 transition cursor-pointer">
+                        Annuleren
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-burnt text-paper font-semibold text-sm hover:bg-[#c24d2b] transition shadow-sm cursor-pointer">
+                        Zet in platenbak
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DE PLATENBAK - LP Wishlist Applicatie
+         * Beheert state, iTunes API integratie, localStorage opslag en UI rendering.
+         */
+
+        const STORAGE_KEY = 'de_platenbak_wishlist_v1';
+        const FALLBACK_COVER = 'https://placehold.co/600x600/2C221E/F5EFE6?text=Geen+Hoes';
+
+        // Applicatie State
+        let state = {
+            records: [],
+            filterStatus: 'all', // 'all' | 'wanted' | 'purchased'
+            searchQuery: '',
+            sortBy: 'newest'
+        };
+
+        // =====================================================================
+        // INITIALISATIE & OPSLAG
+        // =====================================================================
+        function initApp() {
+            loadRecords();
+            bindEvents();
+            render();
+        }
+
+        function loadRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw === null) {
+                    state.records = [];
+                } else {
+                    const parsed = JSON.parse(raw);
+                    state.records = Array.isArray(parsed) ? parsed : [];
+                }
+            } catch (err) {
+                console.error('Fout bij laden uit localStorage:', err);
+                state.records = [];
+            }
+        }
+
+        function saveRecords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+            } catch (err) {
+                console.error('Fout bij opslaan in localStorage:', err);
+                showToast('Kon wijzigingen niet lokaal opslaan.', 'error');
+            }
+        }
+// ... existing code ... -->
+            const newRecord = {
+                id: 'lp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                collectionId: collectionId,
+                artist: artist,
+                album: album,
+                artwork: artwork || FALLBACK_COVER,
+                tracks: tracks,
+                purchased: false,
+                addedAt: Date.now()
+            };
+
+            state.records.unshift(newRecord);
+// ... existing code ... -->
+        // =====================================================================
+        // RENDERING VAN DE PLATENBAK
+        // =====================================================================
+        function render() {
+            const grid = document.getElementById('records-grid');
+            const emptyState = document.getElementById('empty-state');
+
+            // Tellers bijwerken
+            const totalCount = state.records.length;
+            const purchasedCount = state.records.filter(r => r.purchased).length;
+            const wantedCount = totalCount - purchasedCount;
+
+            document.getElementById('count-all').textContent = `(${totalCount})`;
+            document.getElementById('count-wanted').textContent = `(${wantedCount})`;
+            document.getElementById('count-purchased').textContent = `(${purchasedCount})`;
+
+            // Filteren
+            let filtered = state.records.filter(record => {
+                if (state.filterStatus === 'wanted' && record.purchased) return false;
+                if (state.filterStatus === 'purchased' && !record.purchased) return false;
+// ... existing code ... -->
+            document.getElementById('sort-select').addEventListener('change', (e) => {
+                state.sortBy = e.target.value;
+                render();
+            });
+
+            // 4. Modals sluiten
+            const closeSearchModal = () => document.getElementById('search-modal').classList.add('hidden');
+// ... existing code ... -->
+                const newRecord = {
+                    id: 'manual-' + Date.now(),
+                    artist,
+                    album,
+                    artwork: cover || FALLBACK_COVER,
+                    tracks,
+                    purchased: false,
+                    addedAt: Date.now()
+                };
+
+                state.records.unshift(newRecord);
+// ... existing code ... -->
