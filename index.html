@@ -391,55 +391,12 @@
         };
 
         // =====================================================================
-        // INITIALISATIE & OPSLAG
-        // =====================================================================
-        function initApp() {
-            loadRecords();
-            bindEvents();
-            render();
-        }
-
-        function loadRecords() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw === null) {
-                    state.records = [];
-                } else {
-                    const parsed = JSON.parse(raw);
-                    state.records = Array.isArray(parsed) ? parsed : [];
-                }
-            } catch (err) {
-                console.error('Fout bij laden uit localStorage:', err);
-                state.records = [];
-            }
-        }
-
-        function saveRecords() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
-            } catch (err) {
-                console.error('Fout bij opslaan in localStorage:', err);
-                showToast('Kon wijzigingen niet lokaal opslaan.', 'error');
-            }
-        }
-
-        // =====================================================================
-        // ITUNES API REQUEST HELPER (MET JSONP FALLBACK VOOR IOS WEB-APPS)
+        // ITUNES API REQUEST HELPER (JSONP MET NO-REFERRER VOOR GITHUB PAGES / IOS)
         // =====================================================================
         function fetchItunesData(url) {
-            return new Promise(async (resolve, reject) => {
-                // 1. Probeer eerst reguliere fetch
-                try {
-                    const response = await fetch(url);
-                    if (response.ok) {
-                        const data = await response.json();
-                        return resolve(data);
-                    }
-                } catch (fetchErr) {
-                    console.warn('Standaard fetch geblokkeerd of mislukt, schakel over naar JSONP:', fetchErr);
-                }
-
-                // 2. JSONP Fallback (werkt ook wanneer iOS standalone WebView fetch blokkeert)
+            return new Promise((resolve, reject) => {
+                // Gebruik primair JSONP met no-referrer: dit voorkomt CORS- en Referer-blokkades
+                // op GitHub Pages en in iOS Safari beginscherm web-apps.
                 const callbackName = 'itunes_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
                 const script = document.createElement('script');
                 const separator = url.includes('?') ? '&' : '?';
@@ -453,8 +410,19 @@
 
                 const timeoutId = setTimeout(() => {
                     cleanup();
-                    reject(new Error('Time-out bij ophalen van gegevens'));
-                }, 10000);
+                    fallbackFetch();
+                }, 7000);
+
+                const fallbackFetch = async () => {
+                    try {
+                        const response = await fetch(url, { referrerPolicy: 'no-referrer' });
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        const data = await response.json();
+                        resolve(data);
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
 
                 window[callbackName] = (data) => {
                     clearTimeout(timeoutId);
@@ -465,9 +433,10 @@
                 script.onerror = () => {
                     clearTimeout(timeoutId);
                     cleanup();
-                    reject(new Error('Netwerkfout bij ophalen van iTunes data'));
+                    fallbackFetch();
                 };
 
+                script.referrerPolicy = 'no-referrer';
                 script.src = `${url}${separator}callback=${callbackName}`;
                 document.body.appendChild(script);
             });
