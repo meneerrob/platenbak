@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="nl" class="overflow-x-hidden">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="De Platenbak">
@@ -39,6 +39,12 @@
     </script>
 
     <style>
+        /* Voorkom horizontaal scrollen op mobiele apparaten */
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
         /* Subtiele papierkorrel textuur voor het authentieke retro platenzaak-gevoel */
         body {
             background-color: #F5EFE6;
@@ -74,7 +80,7 @@
         }
 
         .vinyl-card:hover .vinyl-disc {
-            transform: translateX(28%) rotate(45deg);
+            transform: translateX(20%) rotate(45deg);
         }
 
         .album-sleeve {
@@ -145,13 +151,13 @@
         }
     </style>
 </head>
-<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-burnt selection:text-paper pb-20">
+<body class="font-sans antialiased min-h-screen w-full max-w-full overflow-x-hidden flex flex-col selection:bg-burnt selection:text-paper pb-20">
 
     <!-- Toast Notificatie (vervangt alert) -->
-    <div id="toast-container" class="fixed bottom-24 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-28 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Mini-Platenspeler Balk voor 30-sec Audio Previews -->
-    <div id="mini-player" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 hidden w-[94%] max-w-xl bg-vinyl text-paper border-2 border-mustard/60 rounded-2xl px-4 py-2.5 shadow-2xl backdrop-blur-md">
+    <!-- Mini-Platenspeler Balk voor 30-sec Audio Previews (altijd boven modals zichtbaar) -->
+    <div id="mini-player" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden w-[94%] max-w-xl bg-vinyl text-paper border-2 border-mustard/60 rounded-2xl px-4 py-2.5 shadow-2xl backdrop-blur-md">
         <div class="flex items-center gap-3.5">
             <!-- Draaiend mini-vinyl -->
             <div id="player-disc" class="w-10 h-10 rounded-full bg-neutral-900 border-2 border-mustard flex items-center justify-center shrink-0 relative">
@@ -310,7 +316,7 @@
         </section>
 
         <!-- De Platenbak (Grid met LP's) -->
-        <div id="records-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-8 gap-y-10">
+        <div id="records-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 sm:gap-x-8 gap-y-8 sm:gap-y-10 w-full">
             <!-- LP kaarten worden hier dynamisch gerenderd -->
         </div>
 
@@ -372,10 +378,10 @@
     <!-- ===================================================================== -->
     <!-- MODAL 2: PLATENHOES / INLAY DETAILWEERGAVE                            -->
     <!-- ===================================================================== -->
-    <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-vinyl/70 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+    <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-vinyl/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pb-24 sm:pb-24 overflow-x-hidden">
+        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-3xl w-full max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
             <!-- Bovenbalk -->
-            <div class="px-6 py-3.5 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
+            <div class="px-4 sm:px-6 py-3.5 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
                 <span class="font-mono text-xs uppercase tracking-widest text-walnut font-bold">Platenhoes & Tracklist</span>
                 <button id="close-detail-modal" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -385,7 +391,7 @@
             </div>
 
             <!-- Inhoud -->
-            <div id="detail-modal-content" class="p-6 overflow-y-auto flex-1">
+            <div id="detail-modal-content" class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden flex-1">
                 <!-- Dynamisch gevuld -->
             </div>
         </div>
@@ -879,11 +885,11 @@
                 const lpFormat = getVinylFormatLabel(record.totalDurationMs, trackCount);
 
                 return `
-                    <article class="vinyl-card group flex flex-col">
+                    <article class="vinyl-card group flex flex-col min-w-0 max-w-full">
                         <!-- Platenhoes + uitschuivend vinyl -->
                         <div 
                             onclick="openDetailModal('${record.id}')" 
-                            class="vinyl-card-wrapper relative aspect-square w-full mb-3.5 cursor-pointer select-none pr-4"
+                            class="vinyl-card-wrapper relative aspect-square w-full max-w-full overflow-hidden rounded-xl mb-3.5 cursor-pointer select-none pr-6 sm:pr-4"
                             title="Klik voor tracklist & details"
                         >
                             <!-- Vinylplaat op de achtergrond -->
@@ -1032,10 +1038,10 @@
             }).join('');
 
             content.innerHTML = `
-                <div class="flex flex-col md:flex-row gap-6">
+                <div class="flex flex-col md:flex-row gap-5 sm:gap-6 w-full max-w-full">
                     <!-- Linkerkolom: Hoes & Acties -->
                     <div class="w-full md:w-64 shrink-0 flex flex-col items-center">
-                        <div class="relative w-56 h-56 md:w-full md:h-auto aspect-square rounded-2xl overflow-hidden shadow-lg border border-walnut/20 bg-vinyl">
+                        <div class="relative w-full max-w-[230px] sm:max-w-[250px] md:max-w-full aspect-square rounded-2xl overflow-hidden shadow-lg border border-walnut/20 bg-vinyl mx-auto">
                             <img 
                                 src="${record.artwork || FALLBACK_COVER}" 
                                 alt="${safeAlbum}"
