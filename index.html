@@ -42,7 +42,8 @@
         /* Voorkom horizontaal scrollen op mobiele apparaten */
         html, body {
             max-width: 100%;
-            overflow-x: hidden;
+            width: 100%;
+            overflow-x: clip;
         }
 
         /* Subtiele papierkorrel textuur voor het authentieke retro platenzaak-gevoel */
@@ -80,7 +81,7 @@
         }
 
         .vinyl-card:hover .vinyl-disc {
-            transform: translateX(20%) rotate(45deg);
+            transform: translateX(14%) rotate(45deg);
         }
 
         .album-sleeve {
@@ -89,7 +90,7 @@
         }
 
         .vinyl-card:hover .album-sleeve {
-            transform: translateX(-6%) translateY(-2px);
+            transform: translateX(-3%) translateY(-2px);
             box-shadow: -8px 14px 24px rgba(44, 34, 30, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
         }
 
@@ -375,10 +376,10 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
+        <!-- ===================================================================== -->
     <!-- MODAL 2: PLATENHOES / INLAY DETAILWEERGAVE                            -->
     <!-- ===================================================================== -->
-    <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-vinyl/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pb-24 sm:pb-24 overflow-x-hidden">
+    <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-vinyl/70 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 pb-24 sm:pb-24 overflow-x-hidden">
         <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-3xl w-full max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
             <!-- Bovenbalk -->
             <div class="px-4 sm:px-6 py-3.5 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
@@ -391,7 +392,7 @@
             </div>
 
             <!-- Inhoud -->
-            <div id="detail-modal-content" class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden flex-1">
+            <div id="detail-modal-content" class="p-3.5 sm:p-6 overflow-y-auto overflow-x-hidden flex-1 w-full max-w-full">
                 <!-- Dynamisch gevuld -->
             </div>
         </div>
@@ -1038,10 +1039,10 @@
             }).join('');
 
             content.innerHTML = `
-                <div class="flex flex-col md:flex-row gap-5 sm:gap-6 w-full max-w-full">
+                <div class="flex flex-col md:flex-row gap-4 sm:gap-6 w-full max-w-full min-w-0">
                     <!-- Linkerkolom: Hoes & Acties -->
-                    <div class="w-full md:w-64 shrink-0 flex flex-col items-center">
-                        <div class="relative w-full max-w-[230px] sm:max-w-[250px] md:max-w-full aspect-square rounded-2xl overflow-hidden shadow-lg border border-walnut/20 bg-vinyl mx-auto">
+                    <div class="w-full md:w-64 shrink-0 flex flex-col items-center min-w-0">
+                        <div class="relative w-44 sm:w-56 md:w-full max-w-full aspect-square rounded-2xl overflow-hidden shadow-lg border border-walnut/20 bg-vinyl mx-auto">
                             <img 
                                 src="${record.artwork || FALLBACK_COVER}" 
                                 alt="${safeAlbum}"
