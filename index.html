@@ -128,12 +128,66 @@
         .animate-spin-slow {
             animation: spin-slow 3s linear infinite;
         }
+
+        /* Explicit / Parental Advisory stempel */
+        .explicit-badge {
+            border: 1.5px solid #2C221E;
+            background-color: #F5EFE6;
+            color: #2C221E;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.28);
+            line-height: 1;
+        }
+
+        /* Kartonnen genre-tabbladen */
+        .genre-tab {
+            position: relative;
+            transition: all 0.2s ease;
+        }
     </style>
 </head>
-<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-burnt selection:text-paper">
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-burnt selection:text-paper pb-20">
 
     <!-- Toast Notificatie (vervangt alert) -->
-    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-24 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Mini-Platenspeler Balk voor 30-sec Audio Previews -->
+    <div id="mini-player" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 hidden w-[94%] max-w-xl bg-vinyl text-paper border-2 border-mustard/60 rounded-2xl px-4 py-2.5 shadow-2xl backdrop-blur-md">
+        <div class="flex items-center gap-3.5">
+            <!-- Draaiend mini-vinyl -->
+            <div id="player-disc" class="w-10 h-10 rounded-full bg-neutral-900 border-2 border-mustard flex items-center justify-center shrink-0 relative">
+                <div class="w-3.5 h-3.5 rounded-full bg-burnt flex items-center justify-center">
+                    <div class="w-1 h-1 rounded-full bg-paper"></div>
+                </div>
+            </div>
+            <!-- Track Info & Voortgang -->
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                    <p id="player-track-title" class="font-serif font-bold text-sm truncate text-paper">Tracktitel</p>
+                    <span id="player-time" class="font-mono text-[11px] text-mustard shrink-0">0:00 / 0:30</span>
+                </div>
+                <p id="player-artist-album" class="text-xs text-paper/70 truncate">Artiest — Album</p>
+                <div class="w-full h-1.5 bg-paper/15 rounded-full overflow-hidden mt-1.5">
+                    <div id="player-progress" class="h-full bg-burnt w-0 transition-all duration-150"></div>
+                </div>
+            </div>
+            <!-- Play/Pause & Sluit knoppen -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="player-toggle-btn" title="Pauzeren / Hervatten" class="p-2 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper transition cursor-pointer">
+                    <svg id="player-icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+                    </svg>
+                    <svg id="player-icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                </button>
+                <button id="player-close-btn" title="Stop preview" class="p-2 rounded-xl text-paper/70 hover:text-paper hover:bg-paper/10 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Header / Platenzaak Gevel -->
     <header class="border-b-2 border-walnut/20 bg-cardboard/80 backdrop-blur-md sticky top-0 z-30">
@@ -186,7 +240,7 @@
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
         
         <!-- Filter-, Sorteer- & Back-up Balk -->
-        <section class="bg-cardboard/70 border border-walnut/20 rounded-2xl p-3.5 sm:p-4 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+        <section class="bg-cardboard/70 border border-walnut/20 rounded-2xl p-3.5 sm:p-4 mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
             
             <!-- Status Filters (Tabs) -->
             <div class="flex flex-wrap items-center gap-1.5 bg-paper/80 p-1 rounded-xl border border-walnut/15">
@@ -219,6 +273,8 @@
                     <option value="oldest">Oudste eerst</option>
                     <option value="artist">Artiest (A-Z)</option>
                     <option value="album">Albumtitel (A-Z)</option>
+                    <option value="year-asc">Releasejaar (Oud-Nieuw)</option>
+                    <option value="year-desc">Releasejaar (Nieuw-Oud)</option>
                 </select>
 
                 <!-- Handmatig toevoegen knop -->
@@ -243,6 +299,13 @@
                         <input type="file" id="import-input" accept=".json" class="hidden">
                     </label>
                 </div>
+            </div>
+        </section>
+
+        <!-- Kartonnen Platenzaak Genre-Verdelers -->
+        <section id="genre-tabs-bar" class="hidden mb-7">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1.5" id="genre-tabs-container">
+                <!-- Dynamische kartonnen tabbladen per genre -->
             </div>
         </section>
 
@@ -343,13 +406,29 @@
             </div>
 
             <form id="manual-add-form" class="p-6 overflow-y-auto space-y-4">
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Artiest *</label>
-                    <input type="text" id="manual-artist" required placeholder="Bijv. Pink Floyd" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Artiest *</label>
+                        <input type="text" id="manual-artist" required placeholder="Bijv. Pink Floyd" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Albumtitel *</label>
+                        <input type="text" id="manual-album" required placeholder="Bijv. Wish You Were Here" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Releasejaar (optioneel)</label>
+                        <input type="number" id="manual-year" min="1900" max="2099" placeholder="Bijv. 1975" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Genre (optioneel)</label>
+                        <input type="text" id="manual-genre" placeholder="Bijv. Rock" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                    </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Albumtitel *</label>
-                    <input type="text" id="manual-album" required placeholder="Bijv. Wish You Were Here" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Platenlabel / Copyright (optioneel)</label>
+                    <input type="text" id="manual-copyright" placeholder="Bijv. ℗ 1975 Harvest Records" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-ink focus:outline-none focus:border-burnt">
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Albumhoes URL (optioneel)</label>
@@ -357,7 +436,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Tracklist (optioneel, 1 nummer per regel)</label>
-                    <textarea id="manual-tracks" rows="5" placeholder="Shine On You Crazy Diamond (Parts I–V)&#10;Welcome to the Machine&#10;Have a Cigar&#10;Wish You Were Here" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-sm font-mono text-ink focus:outline-none focus:border-burnt"></textarea>
+                    <textarea id="manual-tracks" rows="4" placeholder="Shine On You Crazy Diamond (Parts I–V)&#10;Welcome to the Machine&#10;Have a Cigar&#10;Wish You Were Here" class="w-full px-3.5 py-2 bg-cardboard/50 border border-walnut/30 rounded-xl text-sm font-mono text-ink focus:outline-none focus:border-burnt"></textarea>
                 </div>
 
                 <div class="pt-2 flex justify-end gap-2">
@@ -386,15 +465,28 @@
         let state = {
             records: [],
             filterStatus: 'all', // 'all' | 'wanted' | 'purchased'
+            filterGenre: 'all',  // 'all' of specifieke genre naam
             searchQuery: '',
             sortBy: 'newest'
         };
+
+        // Audio Preview Speler State
+        let audioPlayer = {
+            audio: new Audio(),
+            activeUrl: null,
+            activeRecordId: null,
+            activeTrackIndex: null
+        };
+
+        // Cache voor tijdelijke API zoekresultaten zodat we alle velden schoon kunnen overnemen
+        let lastApiSearchResults = [];
 
         // =====================================================================
         // INITIALISATIE & LOCALSTORAGE OPSLAG
         // =====================================================================
         function initApp() {
             loadRecords();
+            initAudioPlayer();
             bindEvents();
             render();
         }
@@ -499,6 +591,7 @@
                 const url = `https://itunes.apple.com/search?term=${encodedQuery}&entity=album&limit=14`;
                 const data = await fetchItunesData(url);
                 const results = Array.isArray(data.results) ? data.results : [];
+                lastApiSearchResults = results;
 
                 if (results.length === 0) {
                     body.innerHTML = `
@@ -510,31 +603,41 @@
                     return;
                 }
 
-                body.innerHTML = results.map(item => {
+                body.innerHTML = results.map((item, idx) => {
                     const highResArt = item.artworkUrl100
                         ? item.artworkUrl100.replace('100x100bb', '600x600bb')
                         : FALLBACK_COVER;
                     const alreadyInList = state.records.some(r => r.collectionId === item.collectionId);
                     const safeArtist = escapeHtml(item.artistName || 'Onbekende artiest');
                     const safeAlbum = escapeHtml(item.collectionName || 'Onbekend album');
+                    const releaseYear = extractYear(item.releaseDate);
+                    const genre = escapeHtml(item.primaryGenreName || '');
+                    const isExplicit = item.collectionExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit';
 
                     return `
                         <div class="flex items-center gap-3.5 p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition">
-                            <img 
-                                src="${highResArt}" 
-                                alt="${safeAlbum}" 
-                                onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
-                                class="w-16 h-16 rounded-xl object-cover shadow-sm shrink-0 bg-vinyl/10"
-                            >
+                            <div class="relative w-16 h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
+                                <img 
+                                    src="${highResArt}" 
+                                    alt="${safeAlbum}" 
+                                    onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                    class="w-full h-full object-cover"
+                                >
+                                ${isExplicit ? `
+                                    <span class="absolute bottom-1 right-1 bg-vinyl/90 text-paper font-mono text-[9px] font-bold px-1 rounded">E</span>
+                                ` : ''}
+                            </div>
                             <div class="flex-1 min-w-0">
                                 <h4 class="font-serif font-bold text-ink text-base truncate">${safeAlbum}</h4>
                                 <p class="text-sm text-walnut truncate">${safeArtist}</p>
-                                <span class="inline-block mt-1 text-[11px] font-mono text-walnut/75">
-                                    ${item.trackCount ? item.trackCount + ' nummers' : 'Album'}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] font-mono text-walnut/80">
+                                    ${releaseYear ? `<span class="bg-paper px-1.5 py-0.5 rounded border border-walnut/15 font-bold">${releaseYear}</span>` : ''}
+                                    ${genre ? `<span class="bg-paper px-1.5 py-0.5 rounded border border-walnut/15">${genre}</span>` : ''}
+                                    <span>${item.trackCount ? item.trackCount + ' nummers' : 'Album'}</span>
+                                </div>
                             </div>
                             <button 
-                                onclick="addAlbumFromApi(${item.collectionId}, '${escapeJs(item.artistName || '')}', '${escapeJs(item.collectionName || '')}', '${escapeJs(highResArt)}', this)"
+                                onclick="addAlbumFromSearchIndex(${idx}, this)"
                                 ${alreadyInList ? 'disabled' : ''}
                                 class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
                                     alreadyInList
@@ -558,7 +661,11 @@
             }
         }
 
-        async function addAlbumFromApi(collectionId, artist, album, artwork, btnElement) {
+        async function addAlbumFromSearchIndex(resultIndex, btnElement) {
+            const item = lastApiSearchResults[resultIndex];
+            if (!item) return;
+
+            const collectionId = item.collectionId;
             if (state.records.some(r => r.collectionId === collectionId)) {
                 showToast('Deze LP staat al in je platenbak.', 'info');
                 return;
@@ -570,28 +677,55 @@
             }
 
             let tracks = [];
+            let totalDurationMs = 0;
+            let copyright = item.copyright || '';
+
             try {
                 const lookupUrl = `https://itunes.apple.com/lookup?id=${collectionId}&entity=song`;
                 const data = await fetchItunesData(lookupUrl);
                 if (Array.isArray(data.results)) {
-                    tracks = data.results
+                    const collectionInfo = data.results.find(entry => entry.wrapperType === 'collection');
+                    if (collectionInfo && collectionInfo.copyright) {
+                        copyright = collectionInfo.copyright;
+                    }
+
+                    const songEntries = data.results
                         .filter(entry => entry.wrapperType === 'track' && entry.trackName)
-                        .sort((a, b) => (a.discNumber - b.discNumber) || (a.trackNumber - b.trackNumber))
-                        .map(t => ({
+                        .sort((a, b) => (a.discNumber - b.discNumber) || (a.trackNumber - b.trackNumber));
+
+                    tracks = songEntries.map(t => {
+                        const ms = Number(t.trackTimeMillis) || 0;
+                        totalDurationMs += ms;
+                        return {
                             title: t.trackName,
-                            duration: formatDuration(t.trackTimeMillis)
-                        }));
+                            duration: formatDuration(ms),
+                            durationMs: ms,
+                            previewUrl: t.previewUrl || ''
+                        };
+                    });
                 }
             } catch (err) {
                 console.warn('Kon tracklist niet ophalen, voeg toe zonder nummers:', err);
             }
 
+            const highResArt = item.artworkUrl100
+                ? item.artworkUrl100.replace('100x100bb', '600x600bb')
+                : FALLBACK_COVER;
+
+            const isExplicit = item.collectionExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit';
+
             const newRecord = {
                 id: 'lp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
                 collectionId: collectionId,
-                artist: artist,
-                album: album,
-                artwork: artwork || FALLBACK_COVER,
+                artist: item.artistName || 'Onbekende artiest',
+                album: item.collectionName || 'Onbekend album',
+                artwork: highResArt,
+                releaseDate: item.releaseDate || '',
+                releaseYear: extractYear(item.releaseDate),
+                genre: item.primaryGenreName || '',
+                copyright: copyright,
+                totalDurationMs: totalDurationMs,
+                explicit: isExplicit,
                 tracks: tracks,
                 purchased: false,
                 addedAt: Date.now()
@@ -606,15 +740,84 @@
                 btnElement.className = 'px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 bg-olive/20 text-olive border border-olive/30 cursor-default';
             }
 
-            showToast(`"${album}" toegevoegd aan je wishlist!`);
+            showToast(`"${newRecord.album}" toegevoegd aan je wishlist!`);
         }
 
         // =====================================================================
-        // RENDERING VAN DE PLATENBAK
+        // RENDERING VAN DE PLATENBAK & GENRE-TABBLADEN
         // =====================================================================
+        function renderGenreTabs() {
+            const bar = document.getElementById('genre-tabs-bar');
+            const container = document.getElementById('genre-tabs-container');
+
+            // Verzamel alle unieke genres uit de platenbak
+            const genreCounts = {};
+            state.records.forEach(r => {
+                const g = (r.genre || '').trim();
+                if (g) {
+                    genreCounts[g] = (genreCounts[g] || 0) + 1;
+                }
+            });
+
+            const genres = Object.keys(genreCounts).sort((a, b) => a.localeCompare(b, 'nl'));
+
+            if (genres.length === 0) {
+                bar.classList.add('hidden');
+                state.filterGenre = 'all';
+                return;
+            }
+
+            // Reset filter als het geselecteerde genre niet meer voorkomt
+            if (state.filterGenre !== 'all' && !genreCounts[state.filterGenre]) {
+                state.filterGenre = 'all';
+            }
+
+            bar.classList.remove('hidden');
+
+            const allTabActive = state.filterGenre === 'all';
+            let html = `
+                <button 
+                    onclick="setGenreFilter('all')"
+                    class="genre-tab shrink-0 px-3.5 py-1.5 rounded-t-xl rounded-b-md border-t-2 border-x border-b text-xs font-mono font-bold uppercase tracking-wider cursor-pointer ${
+                        allTabActive
+                            ? 'bg-mustard/30 border-walnut text-ink shadow-xs -translate-y-0.5'
+                            : 'bg-cardboard/70 border-walnut/20 text-walnut hover:bg-cardboard'
+                    }"
+                >
+                    Alle genres
+                </button>
+            `;
+
+            html += genres.map(g => {
+                const isActive = state.filterGenre === g;
+                return `
+                    <button 
+                        onclick="setGenreFilter('${escapeJs(g)}')"
+                        class="genre-tab shrink-0 px-3.5 py-1.5 rounded-t-xl rounded-b-md border-t-2 border-x border-b text-xs font-mono font-bold tracking-wide cursor-pointer flex items-center gap-1.5 ${
+                            isActive
+                                ? 'bg-mustard/35 border-walnut text-ink shadow-xs -translate-y-0.5'
+                                : 'bg-cardboard/70 border-walnut/20 text-walnut hover:bg-cardboard'
+                        }"
+                    >
+                        <span>${escapeHtml(g)}</span>
+                        <span class="opacity-65 text-[10px]">(${genreCounts[g]})</span>
+                    </button>
+                `;
+            }).join('');
+
+            container.innerHTML = html;
+        }
+
+        function setGenreFilter(genre) {
+            state.filterGenre = genre;
+            render();
+        }
+
         function render() {
             const grid = document.getElementById('records-grid');
             const emptyState = document.getElementById('empty-state');
+
+            renderGenreTabs();
 
             // Tellers bijwerken
             const totalCount = state.records.length;
@@ -630,11 +833,17 @@
                 if (state.filterStatus === 'wanted' && record.purchased) return false;
                 if (state.filterStatus === 'purchased' && !record.purchased) return false;
 
+                if (state.filterGenre !== 'all') {
+                    if ((record.genre || '').trim() !== state.filterGenre) return false;
+                }
+
                 if (state.searchQuery.trim() !== '') {
                     const q = state.searchQuery.toLowerCase();
                     const matchArtist = (record.artist || '').toLowerCase().includes(q);
                     const matchAlbum = (record.album || '').toLowerCase().includes(q);
-                    if (!matchArtist && !matchAlbum) return false;
+                    const matchGenre = (record.genre || '').toLowerCase().includes(q);
+                    const matchYear = String(record.releaseYear || '').includes(q);
+                    if (!matchArtist && !matchAlbum && !matchGenre && !matchYear) return false;
                 }
                 return true;
             });
@@ -645,6 +854,8 @@
                 if (state.sortBy === 'oldest') return (a.addedAt || 0) - (b.addedAt || 0);
                 if (state.sortBy === 'artist') return (a.artist || '').localeCompare(b.artist || '', 'nl');
                 if (state.sortBy === 'album') return (a.album || '').localeCompare(b.album || '', 'nl');
+                if (state.sortBy === 'year-asc') return (Number(a.releaseYear) || 9999) - (Number(b.releaseYear) || 9999);
+                if (state.sortBy === 'year-desc') return (Number(b.releaseYear) || 0) - (Number(a.releaseYear) || 0);
                 return 0;
             });
 
@@ -663,6 +874,9 @@
                 const safeArtist = escapeHtml(record.artist);
                 const safeAlbum = escapeHtml(record.album);
                 const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
+                const year = record.releaseYear || extractYear(record.releaseDate);
+                const genre = escapeHtml(record.genre || '');
+                const lpFormat = getVinylFormatLabel(record.totalDurationMs, trackCount);
 
                 return `
                     <article class="vinyl-card group flex flex-col">
@@ -692,22 +906,44 @@
                                     </div>
                                 ` : ''}
 
-                                <!-- Tracklist badge onderin hoes -->
-                                <div class="absolute bottom-2.5 right-2.5 bg-vinyl/80 backdrop-blur-xs text-paper text-[11px] font-mono px-2.5 py-1 rounded-lg border border-paper/15 opacity-95 group-hover:bg-burnt transition">
-                                    ${trackCount > 0 ? `${trackCount} tracks` : 'Bekijk hoes'}
+                                <!-- Releasejaar badge linksonder op de hoes -->
+                                ${year ? `
+                                    <div class="absolute bottom-2.5 left-2.5 bg-paper/90 backdrop-blur-xs text-ink font-mono font-bold text-[11px] px-2 py-0.5 rounded-md border border-walnut/30 shadow-xs">
+                                        ${year}
+                                    </div>
+                                ` : ''}
+
+                                <!-- Explicit / Parental Advisory stempel rechtsboven -->
+                                ${record.explicit ? `
+                                    <div class="explicit-badge absolute top-2.5 right-2.5 px-1.5 py-1 rounded text-[8px] font-mono font-bold uppercase tracking-tighter text-center" title="Explicit Content">
+                                        <div>PARENTAL</div>
+                                        <div class="text-[7px] border-t border-ink/40 mt-0.5 pt-0.5">ADVISORY</div>
+                                    </div>
+                                ` : ''}
+
+                                <!-- Tracklist & LP-formaat badge onderin hoes -->
+                                <div class="absolute bottom-2.5 right-2.5 bg-vinyl/85 backdrop-blur-xs text-paper text-[11px] font-mono px-2.5 py-1 rounded-lg border border-paper/15 opacity-95 group-hover:bg-burnt transition">
+                                    ${lpFormat ? `${lpFormat} &bull; ` : ''}${trackCount > 0 ? `${trackCount} tr.` : 'Hoes'}
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Titel & Artiest -->
+                        <!-- Titel, Artiest & Genre -->
                         <div class="flex-1 flex flex-col justify-between px-0.5">
                             <div onclick="openDetailModal('${record.id}')" class="cursor-pointer">
                                 <h3 class="font-serif font-bold text-lg text-ink leading-snug line-clamp-1 group-hover:text-burnt transition">
                                     ${safeAlbum}
                                 </h3>
-                                <p class="text-sm text-walnut font-medium line-clamp-1 mt-0.5">
-                                    ${safeArtist}
-                                </p>
+                                <div class="flex items-center justify-between gap-2 mt-0.5">
+                                    <p class="text-sm text-walnut font-medium line-clamp-1">
+                                        ${safeArtist}
+                                    </p>
+                                    ${genre ? `
+                                        <span class="shrink-0 text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-cardboard border border-walnut/20 text-walnut">
+                                            ${genre}
+                                        </span>
+                                    ` : ''}
+                                </div>
                             </div>
 
                             <!-- Actieknoppen -->
@@ -742,7 +978,7 @@
         }
 
         // =====================================================================
-        // DETAIL MODAL (KANT A / KANT B TRACKLIST)
+        // DETAIL MODAL (KANT A / KANT B TRACKLIST, METADATA & AUDIO PREVIEW)
         // =====================================================================
         function openDetailModal(recordId) {
             const record = state.records.find(r => r.id === recordId);
@@ -753,21 +989,47 @@
             const safeArtist = escapeHtml(record.artist);
             const safeAlbum = escapeHtml(record.album);
             const tracks = Array.isArray(record.tracks) ? record.tracks : [];
+            const formattedReleaseDate = formatReleaseDateNL(record.releaseDate, record.releaseYear);
+            const totalDurationText = formatTotalAlbumDuration(record.totalDurationMs, tracks);
+            const vinylFormat = getVinylFormatLabel(record.totalDurationMs, tracks.length);
 
             // Verdeel nummers in Kant A en Kant B voor een echt LP-gevoel
             const half = Math.ceil(tracks.length / 2);
             const sideA = tracks.slice(0, half);
             const sideB = tracks.slice(half);
 
-            const renderTrackList = (list, startIndex) => list.map((t, idx) => `
-                <li class="flex items-center justify-between py-2 border-b border-walnut/10 last:border-none text-sm gap-3">
-                    <div class="flex items-baseline gap-2.5 min-w-0">
-                        <span class="font-mono text-xs text-walnut/60 w-5 shrink-0">${startIndex + idx + 1}.</span>
-                        <span class="text-ink font-medium truncate">${escapeHtml(t.title)}</span>
-                    </div>
-                    ${t.duration ? `<span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration)}</span>` : ''}
-                </li>
-            `).join('');
+            const renderTrackList = (list, startIndex) => list.map((t, idx) => {
+                const trackIdx = startIndex + idx;
+                const hasPreview = Boolean(t.previewUrl);
+                const isPlayingThis = audioPlayer.activeRecordId === record.id && audioPlayer.activeTrackIndex === trackIdx && !audioPlayer.audio.paused;
+
+                return `
+                    <li class="flex items-center justify-between py-2 border-b border-walnut/10 last:border-none text-sm gap-2.5">
+                        <div class="flex items-center gap-2 min-w-0">
+                            ${hasPreview ? `
+                                <button 
+                                    onclick="toggleTrackPreview('${record.id}', ${trackIdx})"
+                                    title="${isPlayingThis ? 'Pauzeer preview' : 'Luister 30 sec preview'}"
+                                    class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
+                                        isPlayingThis
+                                            ? 'bg-burnt text-paper shadow-xs'
+                                            : 'bg-walnut/15 text-walnut hover:bg-burnt hover:text-paper'
+                                    }"
+                                >
+                                    ${isPlayingThis
+                                        ? `<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`
+                                        : `<svg class="w-3 h-3 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`
+                                    }
+                                </button>
+                            ` : `
+                                <span class="font-mono text-xs text-walnut/60 w-6 text-center shrink-0">${trackIdx + 1}.</span>
+                            `}
+                            <span class="text-ink font-medium truncate ${isPlayingThis ? 'text-burnt font-bold' : ''}">${escapeHtml(t.title)}</span>
+                        </div>
+                        ${t.duration ? `<span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration)}</span>` : ''}
+                    </li>
+                `;
+            }).join('');
 
             content.innerHTML = `
                 <div class="flex flex-col md:flex-row gap-6">
@@ -783,6 +1045,12 @@
                             ${record.purchased ? `
                                 <div class="absolute top-3 left-3 purchased-stamp px-2.5 py-0.5 rounded-md font-mono font-bold text-xs uppercase">
                                     Gekocht
+                                </div>
+                            ` : ''}
+                            ${record.explicit ? `
+                                <div class="explicit-badge absolute bottom-3 right-3 px-2 py-1 rounded text-[9px] font-mono font-bold uppercase tracking-tighter text-center">
+                                    <div>PARENTAL</div>
+                                    <div class="text-[8px] border-t border-ink/40 mt-0.5 pt-0.5">ADVISORY</div>
                                 </div>
                             ` : ''}
                         </div>
@@ -807,40 +1075,177 @@
                         </div>
                     </div>
 
-                    <!-- Rechterkolom: Titel & Tracklist -->
-                    <div class="flex-1 min-w-0">
-                        <div class="border-b-2 border-walnut/20 pb-3 mb-4">
-                            <p class="font-mono text-xs uppercase tracking-wider text-burnt font-bold">${safeArtist}</p>
-                            <h2 class="font-serif text-2xl sm:text-3xl font-extrabold text-ink mt-0.5 leading-tight">${safeAlbum}</h2>
-                        </div>
-
-                        ${tracks.length === 0 ? `
-                            <div class="bg-cardboard/50 rounded-2xl p-6 text-center text-sm text-walnut">
-                                Geen tracklist beschikbaar voor deze uitgave.
-                            </div>
-                        ` : `
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                                <div class="bg-cardboard/45 rounded-2xl p-4 border border-walnut/15">
-                                    <h4 class="font-mono text-xs font-bold uppercase tracking-widest text-walnut mb-2 pb-1.5 border-b border-walnut/15">
-                                        Kant A
-                                    </h4>
-                                    <ul>${renderTrackList(sideA, 0)}</ul>
+                    <!-- Rechterkolom: Titel, Metadata & Tracklist -->
+                    <div class="flex-1 min-w-0 flex flex-col justify-between">
+                        <div>
+                            <div class="border-b-2 border-walnut/20 pb-3 mb-4">
+                                <div class="flex items-center justify-between gap-2 flex-wrap">
+                                    <p class="font-mono text-xs uppercase tracking-wider text-burnt font-bold">${safeArtist}</p>
+                                    ${record.genre ? `
+                                        <span class="font-mono text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-mustard/25 border border-walnut/25 text-ink">
+                                            ${escapeHtml(record.genre)}
+                                        </span>
+                                    ` : ''}
                                 </div>
-                                ${sideB.length > 0 ? `
+                                <h2 class="font-serif text-2xl sm:text-3xl font-extrabold text-ink mt-0.5 leading-tight">${safeAlbum}</h2>
+
+                                <!-- Album Metadata Chips (Uitgavedatum, Speelduur, 1LP/2LP) -->
+                                <div class="flex flex-wrap items-center gap-2 mt-3 text-xs font-mono text-walnut">
+                                    ${formattedReleaseDate ? `
+                                        <span class="inline-flex items-center gap-1 bg-cardboard/80 px-2.5 py-1 rounded-lg border border-walnut/15">
+                                            <strong class="text-ink">Uitgave:</strong> ${escapeHtml(formattedReleaseDate)}
+                                        </span>
+                                    ` : ''}
+                                    ${totalDurationText ? `
+                                        <span class="inline-flex items-center gap-1 bg-cardboard/80 px-2.5 py-1 rounded-lg border border-walnut/15">
+                                            <strong class="text-ink">Speelduur:</strong> ${escapeHtml(totalDurationText)}
+                                        </span>
+                                    ` : ''}
+                                    ${vinylFormat ? `
+                                        <span class="inline-flex items-center gap-1 bg-vinyl text-paper px-2.5 py-1 rounded-lg font-bold">
+                                            ${escapeHtml(vinylFormat)}
+                                        </span>
+                                    ` : ''}
+                                </div>
+                            </div>
+
+                            ${tracks.length === 0 ? `
+                                <div class="bg-cardboard/50 rounded-2xl p-6 text-center text-sm text-walnut">
+                                    Geen tracklist beschikbaar voor deze uitgave.
+                                </div>
+                            ` : `
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                     <div class="bg-cardboard/45 rounded-2xl p-4 border border-walnut/15">
                                         <h4 class="font-mono text-xs font-bold uppercase tracking-widest text-walnut mb-2 pb-1.5 border-b border-walnut/15">
-                                            Kant B
+                                            Kant A
                                         </h4>
-                                        <ul>${renderTrackList(sideB, half)}</ul>
+                                        <ul>${renderTrackList(sideA, 0)}</ul>
                                     </div>
-                                ` : ''}
+                                    ${sideB.length > 0 ? `
+                                        <div class="bg-cardboard/45 rounded-2xl p-4 border border-walnut/15">
+                                            <h4 class="font-mono text-xs font-bold uppercase tracking-widest text-walnut mb-2 pb-1.5 border-b border-walnut/15">
+                                                Kant B
+                                            </h4>
+                                            <ul>${renderTrackList(sideB, half)}</ul>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            `}
+                        </div>
+
+                        <!-- Achterkant-van-de-hoes Platenlabel / Copyright strook -->
+                        ${record.copyright ? `
+                            <div class="mt-5 pt-3 border-t border-walnut/20 text-[11px] font-mono text-walnut/80 leading-relaxed">
+                                ${escapeHtml(record.copyright)}
                             </div>
-                        `}
+                        ` : ''}
                     </div>
                 </div>
             `;
 
             modal.classList.remove('hidden');
+        }
+
+        // =====================================================================
+        // MINI-PLATENSPELER VOOR 30-SEC AUDIO PREVIEWS
+        // =====================================================================
+        function initAudioPlayer() {
+            const audio = audioPlayer.audio;
+            const miniPlayer = document.getElementById('mini-player');
+            const disc = document.getElementById('player-disc');
+            const progress = document.getElementById('player-progress');
+            const timeLabel = document.getElementById('player-time');
+            const iconPause = document.getElementById('player-icon-pause');
+            const iconPlay = document.getElementById('player-icon-play');
+
+            const syncPlayStateUI = (isPlaying) => {
+                if (isPlaying) {
+                    disc.classList.add('animate-spin-slow');
+                    iconPause.classList.remove('hidden');
+                    iconPlay.classList.add('hidden');
+                } else {
+                    disc.classList.remove('animate-spin-slow');
+                    iconPause.classList.add('hidden');
+                    iconPlay.classList.remove('hidden');
+                }
+                if (audioPlayer.activeRecordId && !document.getElementById('detail-modal').classList.contains('hidden')) {
+                    openDetailModal(audioPlayer.activeRecordId);
+                }
+            };
+
+            audio.addEventListener('play', () => syncPlayStateUI(true));
+            audio.addEventListener('pause', () => syncPlayStateUI(false));
+            audio.addEventListener('ended', () => {
+                syncPlayStateUI(false);
+                progress.style.width = '0%';
+            });
+
+            audio.addEventListener('timeupdate', () => {
+                if (!audio.duration || isNaN(audio.duration)) return;
+                const pct = Math.min(100, (audio.currentTime / audio.duration) * 100);
+                progress.style.width = `${pct}%`;
+                const cur = formatDuration(audio.currentTime * 1000);
+                const tot = formatDuration(audio.duration * 1000);
+                timeLabel.textContent = `${cur} / ${tot}`;
+            });
+
+            document.getElementById('player-toggle-btn').addEventListener('click', () => {
+                if (audio.paused) {
+                    audio.play().catch(() => {});
+                } else {
+                    audio.pause();
+                }
+            });
+
+            document.getElementById('player-close-btn').addEventListener('click', () => {
+                audio.pause();
+                audio.src = '';
+                audioPlayer.activeUrl = null;
+                audioPlayer.activeRecordId = null;
+                audioPlayer.activeTrackIndex = null;
+                miniPlayer.classList.add('hidden');
+            });
+        }
+
+        function toggleTrackPreview(recordId, trackIndex) {
+            const record = state.records.find(r => r.id === recordId);
+            if (!record || !record.tracks || !record.tracks[trackIndex]) return;
+
+            const track = record.tracks[trackIndex];
+            if (!track.previewUrl) {
+                showToast('Geen geluidsfragment beschikbaar voor dit nummer.', 'info');
+                return;
+            }
+
+            const audio = audioPlayer.audio;
+            const miniPlayer = document.getElementById('mini-player');
+
+            // Zelfde track: pauzeren of hervatten
+            if (audioPlayer.activeRecordId === recordId && audioPlayer.activeTrackIndex === trackIndex) {
+                if (audio.paused) {
+                    audio.play().catch(() => showToast('Kon fragment niet afspelen.', 'error'));
+                } else {
+                    audio.pause();
+                }
+                return;
+            }
+
+            // Nieuwe track starten
+            audioPlayer.activeRecordId = recordId;
+            audioPlayer.activeTrackIndex = trackIndex;
+            audioPlayer.activeUrl = track.previewUrl;
+
+            document.getElementById('player-track-title').textContent = track.title;
+            document.getElementById('player-artist-album').textContent = `${record.artist} — ${record.album}`;
+            document.getElementById('player-progress').style.width = '0%';
+            document.getElementById('player-time').textContent = '0:00 / 0:30';
+            miniPlayer.classList.remove('hidden');
+
+            audio.src = track.previewUrl;
+            audio.play().catch(err => {
+                console.warn('Audio afspelen geblokkeerd:', err);
+                showToast('Kon geluidsfragment niet afspelen.', 'error');
+            });
         }
 
         // =====================================================================
@@ -1002,6 +1407,9 @@
                 e.preventDefault();
                 const artist = document.getElementById('manual-artist').value.trim();
                 const album = document.getElementById('manual-album').value.trim();
+                const year = document.getElementById('manual-year').value.trim();
+                const genre = document.getElementById('manual-genre').value.trim();
+                const copyright = document.getElementById('manual-copyright').value.trim();
                 const cover = document.getElementById('manual-cover').value.trim();
                 const rawTracks = document.getElementById('manual-tracks').value;
 
@@ -1011,13 +1419,19 @@
                     .split('\n')
                     .map(line => line.trim())
                     .filter(Boolean)
-                    .map(title => ({ title, duration: '' }));
+                    .map(title => ({ title, duration: '', durationMs: 0, previewUrl: '' }));
 
                 const newRecord = {
                     id: 'manual-' + Date.now(),
                     artist,
                     album,
                     artwork: cover || FALLBACK_COVER,
+                    releaseDate: year ? `${year}-01-01` : '',
+                    releaseYear: year || '',
+                    genre: genre,
+                    copyright: copyright,
+                    totalDurationMs: 0,
+                    explicit: false,
                     tracks,
                     purchased: false,
                     addedAt: Date.now()
@@ -1045,6 +1459,50 @@
         // =====================================================================
         // HULPFUNCTIES
         // =====================================================================
+        function extractYear(dateStr) {
+            if (!dateStr) return '';
+            const match = String(dateStr).match(/^(\d{4})/);
+            return match ? match[1] : '';
+        }
+
+        function formatReleaseDateNL(dateStr, fallbackYear) {
+            if (!dateStr) return fallbackYear || '';
+            // Als alleen een jaartal handmatig is ingevuld
+            if (/^\d{4}-01-01$/.test(dateStr) && fallbackYear) {
+                return String(fallbackYear);
+            }
+            const parsed = new Date(dateStr);
+            if (isNaN(parsed.getTime())) return fallbackYear || dateStr;
+            return parsed.toLocaleDateString('nl-NL', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+        }
+
+        function getTotalDurationMs(totalMs, tracks) {
+            if (totalMs && totalMs > 0) return totalMs;
+            if (!Array.isArray(tracks)) return 0;
+            return tracks.reduce((sum, t) => sum + (Number(t.durationMs) || 0), 0);
+        }
+
+        function formatTotalAlbumDuration(totalMs, tracks) {
+            const ms = getTotalDurationMs(totalMs, tracks);
+            if (!ms || ms <= 0) return '';
+            const totalMinutes = Math.round(ms / 60000);
+            if (totalMinutes < 1) return '';
+            return `${totalMinutes} min`;
+        }
+
+        function getVinylFormatLabel(totalMs, trackCount) {
+            const ms = Number(totalMs) || 0;
+            const minutes = ms / 60000;
+            // Een standaard 12" LP bevat tot ca. 46-48 minuten muziek; daarboven is het meestal een 2LP
+            if (minutes > 48 || trackCount >= 18) return '2LP';
+            if (minutes > 0 || trackCount > 0) return '1LP';
+            return '';
+        }
+
         function formatDuration(ms) {
             if (!ms || isNaN(ms)) return '';
             const totalSeconds = Math.floor(ms / 1000);
