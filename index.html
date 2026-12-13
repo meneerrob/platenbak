@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="De Platenbak">
     <title>De Platenbak — Mijn LP Wishlist</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -226,7 +229,7 @@
                     <span class="hidden sm:inline">Handmatig</span>
                 </button>
 
-                <!-- Export / Import dropdown of knoppen -->
+                <!-- Export / Import knoppen -->
                 <div class="flex items-center gap-1.5 border-l border-walnut/20 pl-2.5">
                     <button id="export-btn" title="Exporteer wishlist als JSON back-up" class="p-2 bg-paper hover:bg-walnut/10 border border-walnut/25 text-walnut rounded-xl transition cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -372,7 +375,8 @@
     <script>
         /**
          * DE PLATENBAK - LP Wishlist Applicatie
-         * Beheert state, iTunes API integratie, localStorage opslag en UI rendering.
+         * Beheert state, iTunes API integratie (met JSONP fallback voor iOS standalone),
+         * localStorage opslag en UI rendering.
          */
 
         const STORAGE_KEY = 'de_platenbak_wishlist_v1';
@@ -418,7 +422,168 @@
                 showToast('Kon wijzigingen niet lokaal opslaan.', 'error');
             }
         }
-// ... existing code ... -->
+
+        // =====================================================================
+        // ITUNES API REQUEST HELPER (MET JSONP FALLBACK VOOR IOS WEB-APPS)
+        // =====================================================================
+        function fetchItunesData(url) {
+            return new Promise(async (resolve, reject) => {
+                // 1. Probeer eerst reguliere fetch
+                try {
+                    const response = await fetch(url);
+                    if (response.ok) {
+                        const data = await response.json();
+                        return resolve(data);
+                    }
+                } catch (fetchErr) {
+                    console.warn('Standaard fetch geblokkeerd of mislukt, schakel over naar JSONP:', fetchErr);
+                }
+
+                // 2. JSONP Fallback (werkt ook wanneer iOS standalone WebView fetch blokkeert)
+                const callbackName = 'itunes_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+                const script = document.createElement('script');
+                const separator = url.includes('?') ? '&' : '?';
+
+                const cleanup = () => {
+                    delete window[callbackName];
+                    if (script.parentNode) {
+                        script.parentNode.removeChild(script);
+                    }
+                };
+
+                const timeoutId = setTimeout(() => {
+                    cleanup();
+                    reject(new Error('Time-out bij ophalen van gegevens'));
+                }, 10000);
+
+                window[callbackName] = (data) => {
+                    clearTimeout(timeoutId);
+                    cleanup();
+                    resolve(data);
+                };
+
+                script.onerror = () => {
+                    clearTimeout(timeoutId);
+                    cleanup();
+                    reject(new Error('Netwerkfout bij ophalen van iTunes data'));
+                };
+
+                script.src = `${url}${separator}callback=${callbackName}`;
+                document.body.appendChild(script);
+            });
+        }
+
+        // =====================================================================
+        // ZOEKEN & ALBUMDATA OPHALEN VIA ITUNES API
+        // =====================================================================
+        async function searchAlbums(query) {
+            const modal = document.getElementById('search-modal');
+            const label = document.getElementById('search-query-label');
+            const body = document.getElementById('search-results-body');
+
+            modal.classList.remove('hidden');
+            label.textContent = `Zoekresultaten voor "${query}"`;
+            body.innerHTML = `
+                <div class="py-12 flex flex-col items-center justify-center text-walnut">
+                    <div class="w-12 h-12 rounded-full bg-vinyl flex items-center justify-center animate-spin-slow mb-3 border-2 border-mustard">
+                        <div class="w-3.5 h-3.5 rounded-full bg-burnt"></div>
+                    </div>
+                    <p class="text-sm font-medium">Even graven in de platenbakken...</p>
+                </div>
+            `;
+
+            try {
+                const encodedQuery = encodeURIComponent(query);
+                const url = `https://itunes.apple.com/search?term=${encodedQuery}&entity=album&limit=14`;
+                const data = await fetchItunesData(url);
+                const results = Array.isArray(data.results) ? data.results : [];
+
+                if (results.length === 0) {
+                    body.innerHTML = `
+                        <div class="text-center py-10 px-4">
+                            <p class="font-serif text-lg font-bold text-ink mb-1">Geen albums gevonden</p>
+                            <p class="text-sm text-walnut">Probeer een andere zoekterm of voeg de LP handmatig toe via de knop hieronder.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                body.innerHTML = results.map(item => {
+                    const highResArt = item.artworkUrl100
+                        ? item.artworkUrl100.replace('100x100bb', '600x600bb')
+                        : FALLBACK_COVER;
+                    const alreadyInList = state.records.some(r => r.collectionId === item.collectionId);
+                    const safeArtist = escapeHtml(item.artistName || 'Onbekende artiest');
+                    const safeAlbum = escapeHtml(item.collectionName || 'Onbekend album');
+
+                    return `
+                        <div class="flex items-center gap-3.5 p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition">
+                            <img 
+                                src="${highResArt}" 
+                                alt="${safeAlbum}" 
+                                onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                class="w-16 h-16 rounded-xl object-cover shadow-sm shrink-0 bg-vinyl/10"
+                            >
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-serif font-bold text-ink text-base truncate">${safeAlbum}</h4>
+                                <p class="text-sm text-walnut truncate">${safeArtist}</p>
+                                <span class="inline-block mt-1 text-[11px] font-mono text-walnut/75">
+                                    ${item.trackCount ? item.trackCount + ' nummers' : 'Album'}
+                                </span>
+                            </div>
+                            <button 
+                                onclick="addAlbumFromApi(${item.collectionId}, '${escapeJs(item.artistName || '')}', '${escapeJs(item.collectionName || '')}', '${escapeJs(highResArt)}', this)"
+                                ${alreadyInList ? 'disabled' : ''}
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
+                                    alreadyInList
+                                        ? 'bg-olive/20 text-olive border border-olive/30 cursor-default'
+                                        : 'bg-burnt hover:bg-[#c24d2b] text-paper shadow-sm active:scale-95'
+                                }"
+                            >
+                                ${alreadyInList ? '✓ In bak' : '+ Toevoegen'}
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Zoekfout:', error);
+                body.innerHTML = `
+                    <div class="text-center py-10 px-4">
+                        <p class="font-serif text-lg font-bold text-burnt mb-1">Verbinding met database mislukt</p>
+                        <p class="text-sm text-walnut mb-3">Controleer je internetverbinding of voeg het album handmatig toe.</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function addAlbumFromApi(collectionId, artist, album, artwork, btnElement) {
+            if (state.records.some(r => r.collectionId === collectionId)) {
+                showToast('Deze LP staat al in je platenbak.', 'info');
+                return;
+            }
+
+            if (btnElement) {
+                btnElement.disabled = true;
+                btnElement.textContent = 'Laden...';
+            }
+
+            let tracks = [];
+            try {
+                const lookupUrl = `https://itunes.apple.com/lookup?id=${collectionId}&entity=song`;
+                const data = await fetchItunesData(lookupUrl);
+                if (Array.isArray(data.results)) {
+                    tracks = data.results
+                        .filter(entry => entry.wrapperType === 'track' && entry.trackName)
+                        .sort((a, b) => (a.discNumber - b.discNumber) || (a.trackNumber - b.trackNumber))
+                        .map(t => ({
+                            title: t.trackName,
+                            duration: formatDuration(t.trackTimeMillis)
+                        }));
+                }
+            } catch (err) {
+                console.warn('Kon tracklist niet ophalen, voeg toe zonder nummers:', err);
+            }
+
             const newRecord = {
                 id: 'lp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
                 collectionId: collectionId,
@@ -431,7 +596,17 @@
             };
 
             state.records.unshift(newRecord);
-// ... existing code ... -->
+            saveRecords();
+            render();
+
+            if (btnElement) {
+                btnElement.textContent = '✓ In bak';
+                btnElement.className = 'px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 bg-olive/20 text-olive border border-olive/30 cursor-default';
+            }
+
+            showToast(`"${album}" toegevoegd aan je wishlist!`);
+        }
+
         // =====================================================================
         // RENDERING VAN DE PLATENBAK
         // =====================================================================
@@ -452,7 +627,333 @@
             let filtered = state.records.filter(record => {
                 if (state.filterStatus === 'wanted' && record.purchased) return false;
                 if (state.filterStatus === 'purchased' && !record.purchased) return false;
-// ... existing code ... -->
+
+                if (state.searchQuery.trim() !== '') {
+                    const q = state.searchQuery.toLowerCase();
+                    const matchArtist = (record.artist || '').toLowerCase().includes(q);
+                    const matchAlbum = (record.album || '').toLowerCase().includes(q);
+                    if (!matchArtist && !matchAlbum) return false;
+                }
+                return true;
+            });
+
+            // Sorteren
+            filtered.sort((a, b) => {
+                if (state.sortBy === 'newest') return (b.addedAt || 0) - (a.addedAt || 0);
+                if (state.sortBy === 'oldest') return (a.addedAt || 0) - (b.addedAt || 0);
+                if (state.sortBy === 'artist') return (a.artist || '').localeCompare(b.artist || '', 'nl');
+                if (state.sortBy === 'album') return (a.album || '').localeCompare(b.album || '', 'nl');
+                return 0;
+            });
+
+            // Lege staat tonen indien nodig
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                grid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.classList.remove('hidden');
+
+            grid.innerHTML = filtered.map(record => {
+                const safeArtist = escapeHtml(record.artist);
+                const safeAlbum = escapeHtml(record.album);
+                const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
+
+                return `
+                    <article class="vinyl-card group flex flex-col">
+                        <!-- Platenhoes + uitschuivend vinyl -->
+                        <div 
+                            onclick="openDetailModal('${record.id}')" 
+                            class="vinyl-card-wrapper relative aspect-square w-full mb-3.5 cursor-pointer select-none pr-4"
+                            title="Klik voor tracklist & details"
+                        >
+                            <!-- Vinylplaat op de achtergrond -->
+                            <div class="vinyl-disc absolute top-1.5 bottom-1.5 right-1 aspect-square rounded-full z-0"></div>
+
+                            <!-- Albumhoes -->
+                            <div class="album-sleeve relative w-full h-full rounded-xl overflow-hidden bg-vinyl z-10">
+                                <img 
+                                    src="${record.artwork || FALLBACK_COVER}" 
+                                    alt="${safeAlbum} - ${safeArtist}"
+                                    onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                    class="w-full h-full object-cover ${record.purchased ? 'opacity-85 saturate-75' : ''}"
+                                >
+                                <div class="sleeve-wear absolute inset-0"></div>
+
+                                <!-- Gekocht stempel -->
+                                ${record.purchased ? `
+                                    <div class="absolute top-3 left-3 purchased-stamp px-2.5 py-0.5 rounded-md font-mono font-bold text-xs uppercase">
+                                        Gekocht
+                                    </div>
+                                ` : ''}
+
+                                <!-- Tracklist badge onderin hoes -->
+                                <div class="absolute bottom-2.5 right-2.5 bg-vinyl/80 backdrop-blur-xs text-paper text-[11px] font-mono px-2.5 py-1 rounded-lg border border-paper/15 opacity-95 group-hover:bg-burnt transition">
+                                    ${trackCount > 0 ? `${trackCount} tracks` : 'Bekijk hoes'}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Titel & Artiest -->
+                        <div class="flex-1 flex flex-col justify-between px-0.5">
+                            <div onclick="openDetailModal('${record.id}')" class="cursor-pointer">
+                                <h3 class="font-serif font-bold text-lg text-ink leading-snug line-clamp-1 group-hover:text-burnt transition">
+                                    ${safeAlbum}
+                                </h3>
+                                <p class="text-sm text-walnut font-medium line-clamp-1 mt-0.5">
+                                    ${safeArtist}
+                                </p>
+                            </div>
+
+                            <!-- Actieknoppen -->
+                            <div class="mt-3 pt-2.5 border-t border-walnut/15 flex items-center justify-between gap-2">
+                                <button 
+                                    onclick="togglePurchased('${record.id}')"
+                                    class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                                        record.purchased
+                                            ? 'bg-olive/15 text-olive border border-olive/30 hover:bg-olive/25'
+                                            : 'bg-cardboard hover:bg-mustard/25 text-ink border border-walnut/20'
+                                    }"
+                                >
+                                    ${record.purchased
+                                        ? '<span>✓ In bezit</span>'
+                                        : '<span>Markeer gekocht</span>'
+                                    }
+                                </button>
+                                <button 
+                                    onclick="deleteRecord('${record.id}')"
+                                    title="Verwijder uit platenbak"
+                                    class="p-1.5 rounded-lg text-walnut/60 hover:text-burnt hover:bg-burnt/10 transition cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // =====================================================================
+        // DETAIL MODAL (KANT A / KANT B TRACKLIST)
+        // =====================================================================
+        function openDetailModal(recordId) {
+            const record = state.records.find(r => r.id === recordId);
+            if (!record) return;
+
+            const modal = document.getElementById('detail-modal');
+            const content = document.getElementById('detail-modal-content');
+            const safeArtist = escapeHtml(record.artist);
+            const safeAlbum = escapeHtml(record.album);
+            const tracks = Array.isArray(record.tracks) ? record.tracks : [];
+
+            // Verdeel nummers in Kant A en Kant B voor een echt LP-gevoel
+            const half = Math.ceil(tracks.length / 2);
+            const sideA = tracks.slice(0, half);
+            const sideB = tracks.slice(half);
+
+            const renderTrackList = (list, startIndex) => list.map((t, idx) => `
+                <li class="flex items-center justify-between py-2 border-b border-walnut/10 last:border-none text-sm gap-3">
+                    <div class="flex items-baseline gap-2.5 min-w-0">
+                        <span class="font-mono text-xs text-walnut/60 w-5 shrink-0">${startIndex + idx + 1}.</span>
+                        <span class="text-ink font-medium truncate">${escapeHtml(t.title)}</span>
+                    </div>
+                    ${t.duration ? `<span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration)}</span>` : ''}
+                </li>
+            `).join('');
+
+            content.innerHTML = `
+                <div class="flex flex-col md:flex-row gap-6">
+                    <!-- Linkerkolom: Hoes & Acties -->
+                    <div class="w-full md:w-64 shrink-0 flex flex-col items-center">
+                        <div class="relative w-56 h-56 md:w-full md:h-auto aspect-square rounded-2xl overflow-hidden shadow-lg border border-walnut/20 bg-vinyl">
+                            <img 
+                                src="${record.artwork || FALLBACK_COVER}" 
+                                alt="${safeAlbum}"
+                                onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                class="w-full h-full object-cover"
+                            >
+                            ${record.purchased ? `
+                                <div class="absolute top-3 left-3 purchased-stamp px-2.5 py-0.5 rounded-md font-mono font-bold text-xs uppercase">
+                                    Gekocht
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="w-full mt-4 flex flex-col gap-2">
+                            <button 
+                                onclick="togglePurchased('${record.id}', true)"
+                                class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
+                                    record.purchased
+                                        ? 'bg-olive text-paper hover:bg-olive/90'
+                                        : 'bg-burnt text-paper hover:bg-[#c24d2b]'
+                                }"
+                            >
+                                ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
+                            </button>
+                            <button 
+                                onclick="deleteRecord('${record.id}', true)"
+                                class="w-full py-2 px-4 rounded-xl text-xs font-semibold text-walnut hover:text-burnt hover:bg-burnt/10 border border-walnut/20 transition cursor-pointer"
+                            >
+                                Verwijder uit platenbak
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Rechterkolom: Titel & Tracklist -->
+                    <div class="flex-1 min-w-0">
+                        <div class="border-b-2 border-walnut/20 pb-3 mb-4">
+                            <p class="font-mono text-xs uppercase tracking-wider text-burnt font-bold">${safeArtist}</p>
+                            <h2 class="font-serif text-2xl sm:text-3xl font-extrabold text-ink mt-0.5 leading-tight">${safeAlbum}</h2>
+                        </div>
+
+                        ${tracks.length === 0 ? `
+                            <div class="bg-cardboard/50 rounded-2xl p-6 text-center text-sm text-walnut">
+                                Geen tracklist beschikbaar voor deze uitgave.
+                            </div>
+                        ` : `
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                <div class="bg-cardboard/45 rounded-2xl p-4 border border-walnut/15">
+                                    <h4 class="font-mono text-xs font-bold uppercase tracking-widest text-walnut mb-2 pb-1.5 border-b border-walnut/15">
+                                        Kant A
+                                    </h4>
+                                    <ul>${renderTrackList(sideA, 0)}</ul>
+                                </div>
+                                ${sideB.length > 0 ? `
+                                    <div class="bg-cardboard/45 rounded-2xl p-4 border border-walnut/15">
+                                        <h4 class="font-mono text-xs font-bold uppercase tracking-widest text-walnut mb-2 pb-1.5 border-b border-walnut/15">
+                                            Kant B
+                                        </h4>
+                                        <ul>${renderTrackList(sideB, half)}</ul>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+        }
+
+        // =====================================================================
+        // RECORD ACTIES (GEKOCHT / VERWIJDEREN / EXPORT / IMPORT)
+        // =====================================================================
+        function togglePurchased(recordId, refreshDetail = false) {
+            const record = state.records.find(r => r.id === recordId);
+            if (!record) return;
+
+            record.purchased = !record.purchased;
+            saveRecords();
+            render();
+
+            if (refreshDetail) {
+                openDetailModal(recordId);
+            }
+
+            showToast(
+                record.purchased
+                    ? `"${record.album}" afgevinkt als gekocht!`
+                    : `"${record.album}" weer op gezocht gezet.`
+            );
+        }
+
+        function deleteRecord(recordId, closeDetail = false) {
+            const index = state.records.findIndex(r => r.id === recordId);
+            if (index === -1) return;
+
+            const removed = state.records.splice(index, 1)[0];
+            saveRecords();
+            render();
+
+            if (closeDetail) {
+                document.getElementById('detail-modal').classList.add('hidden');
+            }
+
+            showToast(`"${removed.album}" verwijderd uit je platenbak.`);
+        }
+
+        function exportWishlist() {
+            if (state.records.length === 0) {
+                showToast('Je platenbak is leeg, niets om te exporteren.', 'info');
+                return;
+            }
+            const dataStr = JSON.stringify(state.records, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `de-platenbak-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Back-up gedownload als JSON!');
+        }
+
+        function importWishlist(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported)) {
+                        throw new Error('Ongeldig bestandsformaat');
+                    }
+                    state.records = imported;
+                    saveRecords();
+                    render();
+                    showToast(`${imported.length} platen geïmporteerd!`);
+                } catch (err) {
+                    console.error('Importfout:', err);
+                    showToast('Ongeldig JSON-bestand gekozen.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // =====================================================================
+        // EVENT LISTENERS
+        // =====================================================================
+        function bindEvents() {
+            // 1. API Zoekformulier
+            document.getElementById('api-search-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('api-search-input');
+                const query = input.value.trim();
+                if (!query) {
+                    input.focus();
+                    return;
+                }
+                searchAlbums(query);
+            });
+
+            // 2. Status filter tabs
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-walnut', 'text-paper', 'shadow-sm');
+                        b.classList.add('text-walnut', 'hover:bg-walnut/10');
+                    });
+                    btn.classList.add('active', 'bg-walnut', 'text-paper', 'shadow-sm');
+                    btn.classList.remove('text-walnut', 'hover:bg-walnut/10');
+
+                    state.filterStatus = btn.dataset.filter;
+                    render();
+                });
+            });
+
+            // 3. Lokaal zoeken & sorteren
+            document.getElementById('local-filter-input').addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                render();
+            });
+
             document.getElementById('sort-select').addEventListener('change', (e) => {
                 state.sortBy = e.target.value;
                 render();
@@ -460,7 +961,56 @@
 
             // 4. Modals sluiten
             const closeSearchModal = () => document.getElementById('search-modal').classList.add('hidden');
-// ... existing code ... -->
+            const closeDetailModal = () => document.getElementById('detail-modal').classList.add('hidden');
+            const closeManualModal = () => document.getElementById('manual-modal').classList.add('hidden');
+
+            document.getElementById('close-search-modal').addEventListener('click', closeSearchModal);
+            document.getElementById('close-detail-modal').addEventListener('click', closeDetailModal);
+            document.getElementById('close-manual-modal').addEventListener('click', closeManualModal);
+            document.getElementById('cancel-manual-btn').addEventListener('click', closeManualModal);
+
+            // Klik buiten modal-venster sluit modal
+            ['search-modal', 'detail-modal', 'manual-modal'].forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener('click', (e) => {
+                    if (e.target === el) el.classList.add('hidden');
+                });
+            });
+
+            // Escape-toets sluit actieve modals
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeSearchModal();
+                    closeDetailModal();
+                    closeManualModal();
+                }
+            });
+
+            // 5. Handmatig toevoegen modal
+            const openManualModal = () => {
+                closeSearchModal();
+                document.getElementById('manual-modal').classList.remove('hidden');
+                document.getElementById('manual-artist').focus();
+            };
+
+            document.getElementById('open-manual-btn').addEventListener('click', openManualModal);
+            document.getElementById('switch-to-manual-btn').addEventListener('click', openManualModal);
+
+            document.getElementById('manual-add-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const artist = document.getElementById('manual-artist').value.trim();
+                const album = document.getElementById('manual-album').value.trim();
+                const cover = document.getElementById('manual-cover').value.trim();
+                const rawTracks = document.getElementById('manual-tracks').value;
+
+                if (!artist || !album) return;
+
+                const tracks = rawTracks
+                    .split('\n')
+                    .map(line => line.trim())
+                    .filter(Boolean)
+                    .map(title => ({ title, duration: '' }));
+
                 const newRecord = {
                     id: 'manual-' + Date.now(),
                     artist,
@@ -472,4 +1022,78 @@
                 };
 
                 state.records.unshift(newRecord);
-// ... existing code ... -->
+                saveRecords();
+                render();
+
+                e.target.reset();
+                closeManualModal();
+                showToast(`"${album}" handmatig toegevoegd!`);
+            });
+
+            // 6. Export & Import
+            document.getElementById('export-btn').addEventListener('click', exportWishlist);
+            document.getElementById('import-input').addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    importWishlist(e.target.files[0]);
+                    e.target.value = '';
+                }
+            });
+        }
+
+        // =====================================================================
+        // HULPFUNCTIES
+        // =====================================================================
+        function formatDuration(ms) {
+            if (!ms || isNaN(ms)) return '';
+            const totalSeconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function escapeJs(str) {
+            return String(str)
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'")
+                .replace(/"/g, '\\"')
+                .replace(/\n/g, ' ')
+                .replace(/\r/g, '');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error'
+                ? 'bg-burnt text-paper'
+                : type === 'info'
+                    ? 'bg-walnut text-paper'
+                    : 'bg-vinyl text-paper border border-mustard/50';
+
+            toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Start de applicatie zodra de DOM geladen is
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
