@@ -391,6 +391,39 @@
         };
 
         // =====================================================================
+        // INITIALISATIE & LOCALSTORAGE OPSLAG
+        // =====================================================================
+        function initApp() {
+            loadRecords();
+            bindEvents();
+            render();
+        }
+
+        function loadRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        state.records = parsed;
+                    }
+                }
+            } catch (err) {
+                console.warn('Kon gegevens niet uit localStorage laden:', err);
+                state.records = [];
+            }
+        }
+
+        function saveRecords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+            } catch (err) {
+                console.error('Kon gegevens niet opslaan in localStorage:', err);
+                showToast('Opslaan in browseropslag mislukt.', 'error');
+            }
+        }
+
+        // =====================================================================
         // ITUNES API REQUEST HELPER (JSONP MET NO-REFERRER VOOR GITHUB PAGES / IOS)
         // =====================================================================
         function fetchItunesData(url) {
