@@ -283,7 +283,7 @@
                         id="api-search-input"
                         placeholder="Zoek artiest of album..."
                         autocomplete="off"
-                        class="w-full pl-14 pr-9 py-2 sm:py-2.5 bg-cardboard/80 border border-walnut/25 rounded-xl text-sm text-ink placeholder:text-walnut/60 focus:outline-none focus:ring-2 focus:ring-burnt focus:bg-paper transition"
+                        class="w-full pl-14 pr-9 py-2 sm:py-2.5 bg-cardboard/80 border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/60 focus:outline-none focus:ring-2 focus:ring-burnt focus:bg-paper transition"
                     >
                     <button
                         type="button"
@@ -339,7 +339,7 @@
                             type="text"
                             id="local-filter-input"
                             placeholder="Filter in eigen bak..."
-                            class="w-full pl-9 pr-8 py-1.5 bg-paper border border-walnut/25 rounded-xl text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
+                            class="w-full pl-9 pr-8 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
                         >
                         <button
                             type="button"
@@ -558,21 +558,21 @@
     <!-- ===================================================================== -->
     <!-- MODAL 1: ZOEKRESULTATEN (ITUNES & MUSICBRAINZ)                        -->
     <!-- ===================================================================== -->
-    <div id="search-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="search-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-x-hidden">
         <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
-                <div>
-                    <h2 class="font-serif text-xl font-bold text-ink">Kies een album voor je platenbak</h2>
-                    <p id="search-query-label" class="text-xs text-walnut mt-0.5">Zoekresultaten</p>
+            <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 class="font-serif text-lg sm:text-xl font-bold text-ink truncate">Kies een album voor je platenbak</h2>
+                    <p id="search-query-label" class="text-xs text-walnut mt-0.5 truncate">Zoekresultaten</p>
                 </div>
-                <button id="close-search-modal" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer">
+                <button id="close-search-modal" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
                 </button>
             </div>
 
-            <div id="search-results-body" class="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1">
+            <div id="search-results-body" class="p-3.5 sm:p-6 overflow-y-auto overflow-x-hidden space-y-3 flex-1">
                 <!-- Zoekresultaten worden hier geladen -->
             </div>
 
@@ -1495,8 +1495,8 @@
                     const sourceBadge = item.source === 'musicbrainz' ? 'MusicBrainz' : 'iTunes';
 
                     return `
-                        <div class="flex items-start sm:items-center gap-3.5 p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition">
-                            <div class="relative w-16 h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
+                        <div class="flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0">
+                            <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
                                 <img 
                                     src="${highResArt}" 
                                     alt="${safeAlbum}" 
@@ -1509,17 +1509,17 @@
                             </div>
                             <div class="flex-1 min-w-0">
                                 <p class="text-xs sm:text-sm font-bold text-walnut truncate">${safeArtist}</p>
-                                <h4 class="font-serif font-normal text-ink text-sm sm:text-base leading-snug mt-0.5">${safeAlbum}</h4>
+                                <h4 class="font-serif font-normal text-ink text-sm sm:text-base leading-snug break-words mt-0.5">${safeAlbum}</h4>
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono text-walnut/85">
                                     ${releaseYear ? `<span class="bg-paper px-1.5 py-0.5 rounded border border-walnut/15 font-bold">${releaseYear}</span>` : ''}
-                                    ${genre ? `<span class="bg-paper px-1.5 py-0.5 rounded border border-walnut/15">${genre}</span>` : ''}
+                                    ${genre ? `<span class="bg-paper px-1.5 py-0.5 rounded border border-walnut/15 truncate max-w-[110px]">${genre}</span>` : ''}
                                     <span>${item.trackCount ? item.trackCount + ' nummers' : sourceBadge}</span>
                                 </div>
                             </div>
                             <button 
                                 onclick="addAlbumFromSearchIndex(${idx}, this)"
                                 ${alreadyInList ? 'disabled' : ''}
-                                class="px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
+                                class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
                                     alreadyInList
                                         ? 'bg-olive/20 text-olive border border-olive/30 cursor-default'
                                         : 'bg-burnt hover:bg-[#c24d2b] text-paper shadow-sm active:scale-95'
