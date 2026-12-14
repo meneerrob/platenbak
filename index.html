@@ -8,9 +8,81 @@
     <meta name="apple-mobile-web-app-title" content="De Platenbak">
     <title>De Platenbak — Mijn LP Wishlist</title>
 
-    <!-- Bevinding 3: LP-icoon voor iPhone Beginscherm (Apple Touch Icon) & Browser Favicon -->
-    <link rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%23F5EFE6'/%3E%3Crect x='18' y='24' width='112' height='132' rx='10' fill='%23EAE0D0' stroke='%235C3A21' stroke-width='3'/%3E%3Ccircle cx='116' cy='90' r='58' fill='%231E1B18' stroke='%232C221E' stroke-width='2'/%3E%3Ccircle cx='116' cy='90' r='46' fill='none' stroke='%2335302B' stroke-width='1.5'/%3E%3Ccircle cx='116' cy='90' r='34' fill='none' stroke='%2335302B' stroke-width='1.5'/%3E%3Ccircle cx='116' cy='90' r='20' fill='%23D95D39' stroke='%23E09F3E' stroke-width='2.5'/%3E%3Ccircle cx='116' cy='90' r='5' fill='%23F5EFE6'/%3E%3C/svg%3E">
+    <!-- LP-icoon voor iPhone Beginscherm (wordt via Canvas omgezet naar PNG voor iOS Safari) & Browser Favicon -->
+    <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231E1B18' stroke='%23E09F3E' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%23D95D39'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23F5EFE6'/%3E%3C/svg%3E">
+
+    <script>
+        // Genereer een echt 180x180 PNG-icoon omdat iOS Safari geen SVG ondersteunt voor apple-touch-icon
+        (function generateAppleTouchIconPNG() {
+            try {
+                const size = 180;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                // Warme retro papier-achtergrond
+                ctx.fillStyle = '#F5EFE6';
+                ctx.fillRect(0, 0, size, size);
+
+                // Kartonnen platenhoes links
+                ctx.fillStyle = '#EAE0D0';
+                ctx.strokeStyle = '#5C3A21';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.roundRect(16, 24, 108, 132, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                // Subtiele lijntjes op de platenhoes
+                ctx.fillStyle = '#5C3A21';
+                ctx.fillRect(28, 42, 46, 5);
+                ctx.fillStyle = '#D95D39';
+                ctx.fillRect(28, 53, 30, 4);
+
+                // Zwarte LP die uit de hoes steekt
+                const cx = 114;
+                const cy = 90;
+                ctx.fillStyle = '#1E1B18';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 58, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Vinyl groeven
+                ctx.strokeStyle = '#38332E';
+                ctx.lineWidth = 1.5;
+                [48, 40, 32].forEach(r => {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.stroke();
+                });
+
+                // Oranje/rood middenlabel
+                ctx.fillStyle = '#D95D39';
+                ctx.strokeStyle = '#E09F3E';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Middengaatje
+                ctx.fillStyle = '#F5EFE6';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+                ctx.fill();
+
+                const link = document.getElementById('apple-touch-icon-link');
+                if (link) {
+                    link.href = canvas.toDataURL('image/png');
+                }
+            } catch (e) {
+                console.warn('Kon PNG icoon niet genereren:', e);
+            }
+        })();
+    </script>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
