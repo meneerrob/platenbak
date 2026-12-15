@@ -316,7 +316,7 @@
     </header>
 
     <!-- ===================================================================== -->
-    <!-- MAIN WORKSPACE: STATISTIEKEN, GENRE-TABBLADEN & PLATENBAK             -->
+    <!-- MAIN WORKSPACE: STATISTIEKEN, GENRE-DROPDOWN & PLATENBAK              -->
     <!-- ===================================================================== -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 overflow-x-hidden">
 
@@ -386,15 +386,18 @@
                 </div>
             </div>
 
-            <!-- Kartonnen Tabbladen (Genres + Sorteren) -->
-            <div class="mt-3 pt-3 border-t border-walnut/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div id="genre-tabs-container" class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                    <!-- Dynamisch gevuld met genre-tabbladen -->
+            <!-- Compacte Dropdowns (Genre + Sorteren) -->
+            <div class="mt-3 pt-3 border-t border-walnut/15 flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+                    <label for="genre-select" class="text-xs font-mono text-walnut/80 uppercase shrink-0">Genre:</label>
+                    <select id="genre-select" class="bg-paper border border-walnut/25 rounded-lg px-2.5 py-1 text-base sm:text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mustard cursor-pointer max-w-[210px] sm:max-w-xs truncate">
+                        <option value="ALL">Alle genres (0)</option>
+                    </select>
                 </div>
 
-                <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                <div class="flex items-center gap-2 shrink-0 ml-auto">
                     <label for="sort-select" class="text-xs font-mono text-walnut/80 uppercase">Sorteer:</label>
-                    <select id="sort-select" class="bg-paper border border-walnut/25 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mustard cursor-pointer">
+                    <select id="sort-select" class="bg-paper border border-walnut/25 rounded-lg px-2.5 py-1 text-base sm:text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mustard cursor-pointer">
                         <option value="newest">Nieuw toegevoegd</option>
                         <option value="artist">Artiest (A–Z)</option>
                         <option value="album">Albumtitel (A–Z)</option>
@@ -2194,7 +2197,7 @@
         }
 
         // =====================================================================
-        // RENDERING VAN GENRE-TABBLADEN, FILTERING, HOEZEN-GRID & DETAIL MODAL
+        // RENDERING VAN GENRE-DROPDOWN, FILTERING, HOEZEN-GRID & DETAIL MODAL
         // =====================================================================
         function getFilteredAndSortedRecords() {
             const q = state.localQuery.trim().toLowerCase();
@@ -2268,7 +2271,7 @@
                     : 'p-1.5 rounded-lg text-walnut hover:bg-walnut/10 transition cursor-pointer';
             }
 
-            renderGenreTabs();
+            renderGenreDropdown();
 
             const grid = document.getElementById('vinyl-grid');
             const emptyState = document.getElementById('empty-state');
@@ -2399,41 +2402,39 @@
             }).join('');
         }
 
-        function renderGenreTabs() {
-            const container = document.getElementById('genre-tabs-container');
-            const genresSet = new Set();
-            state.records.forEach(r => {
-                const g = (r.genre || 'Overig').trim();
-                if (g) genresSet.add(g);
+        function renderGenreDropdown() {
+            const select = document.getElementById('genre-select');
+            if (!select) return;
+
+            const statusScopedRecords = state.records.filter(rec => {
+                if (state.statusFilter === 'wanted' && rec.purchased) return false;
+                if (state.statusFilter === 'purchased' && !rec.purchased) return false;
+                return true;
             });
 
-            if (state.genreFilter !== 'ALL' && !genresSet.has(state.genreFilter)) {
+            const genreCounts = new Map();
+            statusScopedRecords.forEach(r => {
+                const g = (r.genre || 'Overig').trim() || 'Overig';
+                genreCounts.set(g, (genreCounts.get(g) || 0) + 1);
+            });
+
+            if (state.genreFilter !== 'ALL' && !genreCounts.has(state.genreFilter)) {
                 state.genreFilter = 'ALL';
             }
 
-            const tabs = ['ALL', ...Array.from(genresSet).sort((a, b) => a.localeCompare(b, 'nl'))];
+            const sortedGenres = Array.from(genreCounts.keys()).sort((a, b) => a.localeCompare(b, 'nl'));
 
-            container.innerHTML = tabs.map(g => {
-                const isSelected = state.genreFilter === g;
-                const label = g === 'ALL' ? 'Alle Genres' : escapeHtml(g);
-                return `
-                    <button 
-                        onclick="selectGenreFilter('${g.replace(/'/g, "\\'")}')"
-                        class="px-3 py-1 rounded-t-lg rounded-b-sm text-xs font-mono font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer border-b-2 ${
-                            isSelected
-                                ? 'bg-mustard text-ink border-walnut shadow-2xs'
-                                : 'bg-paper/80 text-walnut/80 border-transparent hover:bg-paper hover:text-ink'
-                        }"
-                    >
-                        ${label}
-                    </button>
-                `;
-            }).join('');
-        }
+            const optionsHtml = [
+                `<option value="ALL">Alle genres (${statusScopedRecords.length})</option>`,
+                ...sortedGenres.map(g => {
+                    const count = genreCounts.get(g) || 0;
+                    const escapedVal = escapeHtml(g);
+                    return `<option value="${escapedVal}">${escapedVal} (${count})</option>`;
+                })
+            ];
 
-        function selectGenreFilter(genre) {
-            state.genreFilter = genre;
-            render();
+            select.innerHTML = optionsHtml.join('');
+            select.value = state.genreFilter;
         }
 
         function openDetailModal(recordId) {
@@ -2650,6 +2651,11 @@
             document.getElementById('view-list-btn').addEventListener('click', () => {
                 state.viewMode = 'list';
                 localStorage.setItem(VIEW_MODE_KEY, 'list');
+                render();
+            });
+
+            document.getElementById('genre-select').addEventListener('change', (e) => {
+                state.genreFilter = e.target.value;
                 render();
             });
 
