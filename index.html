@@ -2678,6 +2678,7 @@
         }
 
         async function addAlbumFromSearchIndex(resultIndex, btnElement, goDirectlyToCrate = false) {
+            if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
             const item = lastApiSearchResults[resultIndex];
             if (!item) return;
 
@@ -2738,6 +2739,7 @@
         // CRUD ACTIES (GEKOCHT / VERWIJDEREN MET UNDO / EXPORT / IMPORT)
         // =====================================================================
         function togglePurchased(recordId, refreshDetailModal = false) {
+            if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
             const record = state.records.find(r => r.id === recordId);
             if (!record) return;
 
@@ -2757,6 +2759,7 @@
         }
 
         function deleteRecord(recordId, closeDetailAfter = false) {
+            if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
             const index = state.records.findIndex(r => r.id === recordId);
             if (index === -1) return;
 
@@ -3191,17 +3194,17 @@
                         </div>
 
                         <div class="w-full mt-4 flex flex-col gap-2">
-                            <button 
-                                onclick="togglePurchased('${record.id}', true)"
-                                class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
-                                    record.purchased
-                                        ? 'bg-olive text-paper hover:bg-olive/90'
-                                        : 'bg-burnt text-paper hover:bg-[#c24d2b]'
-                                }"
-                            >
-                                ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
-                            </button>
                             ${!cloudState.sharedViewUid ? `
+                                <button 
+                                    onclick="togglePurchased('${record.id}', true)"
+                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
+                                        record.purchased
+                                            ? 'bg-olive text-paper hover:bg-olive/90'
+                                            : 'bg-burnt text-paper hover:bg-[#c24d2b]'
+                                    }"
+                                >
+                                    ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
+                                </button>
                                 <button 
                                     onclick="openEditRecordModal('${record.id}')"
                                     class="w-full py-2 px-4 rounded-xl text-xs font-bold text-ink bg-cardboard hover:bg-mustard/25 border border-walnut/25 transition cursor-pointer"
@@ -3430,6 +3433,7 @@
 
             document.getElementById('manual-add-form').addEventListener('submit', (e) => {
                 e.preventDefault();
+                if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
                 const editId = document.getElementById('manual-edit-id').value.trim();
                 const artist = document.getElementById('manual-artist').value.trim();
                 const album = document.getElementById('manual-album').value.trim();
@@ -3517,6 +3521,7 @@
         }
 
         function openEditRecordModal(recordId) {
+            if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
             const record = state.records.find(r => r.id === recordId);
             if (!record) return;
 
