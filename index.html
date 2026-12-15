@@ -1368,8 +1368,19 @@
 
         async function searchMusicBrainzAlbums(query) {
             try {
-                const encoded = encodeURIComponent(query);
-                const url = `https://musicbrainz.org/ws/2/release-group/?query=${encoded}&type=album&fmt=json&limit=12`;
+                const cleanQ = query.replace(/[()]/g, ' ').trim();
+                let mbQuery = cleanQ;
+                if (cleanQ.includes(' - ')) {
+                    const [artPart, albPart] = cleanQ.split(' - ');
+                    mbQuery = `artist:(${artPart.trim()}) AND releasegroup:(${albPart.trim()})`;
+                } else {
+                    const words = cleanQ.split(/\s+/).filter(Boolean);
+                    if (words.length >= 2) {
+                        mbQuery = `(${cleanQ}) OR (artist:${words[0]} AND releasegroup:${words.slice(1).join(' ')})`;
+                    }
+                }
+                const encoded = encodeURIComponent(mbQuery);
+                const url = `https://musicbrainz.org/ws/2/release-group/?query=${encoded}&type=album&fmt=json&limit=15`;
                 const res = await fetch(url, {
                     headers: { 'Accept': 'application/json' }
                 });
@@ -1377,30 +1388,33 @@
                 const data = await res.json();
                 const groups = Array.isArray(data['release-groups']) ? data['release-groups'] : [];
 
-                return groups.map(rg => {
-                    const artistCredit = Array.isArray(rg['artist-credit'])
-                        ? rg['artist-credit'].map(ac => ac.name || (ac.artist && ac.artist.name) || '').join(', ')
-                        : 'Onbekende artiest';
-                    const primaryTag = Array.isArray(rg.tags) && rg.tags.length > 0
-                        ? rg.tags.sort((a, b) => (b.count || 0) - (a.count || 0))[0].name
-                        : '';
-                    const formattedGenre = primaryTag
-                        ? primaryTag.charAt(0).toUpperCase() + primaryTag.slice(1)
-                        : '';
+                return groups
+                    .filter(rg => !Array.isArray(rg['secondary-types']) || rg['secondary-types'].length === 0)
+                    .map(rg => {
+                        const artistCredit = Array.isArray(rg['artist-credit'])
+                            ? rg['artist-credit'].map(ac => ac.name || (ac.artist && ac.artist.name) || '').join(', ')
+                            : 'Onbekende artiest';
+                        const primaryTag = Array.isArray(rg.tags) && rg.tags.length > 0
+                            ? rg.tags.sort((a, b) => (b.count || 0) - (a.count || 0))[0].name
+                            : '';
+                        const formattedGenre = primaryTag
+                            ? primaryTag.charAt(0).toUpperCase() + primaryTag.slice(1)
+                            : '';
 
-                    return {
-                        source: 'musicbrainz',
-                        mbid: rg.id,
-                        collectionId: 'mb-' + rg.id,
-                        artistName: artistCredit || 'Onbekende artiest',
-                        collectionName: rg.title || 'Onbekend album',
-                        artworkUrl100: `https://coverartarchive.org/release-group/${rg.id}/front-500`,
-                        releaseDate: rg['first-release-date'] || '',
-                        primaryGenreName: formattedGenre,
-                        trackCount: 0,
-                        collectionExplicitness: 'notExplicit'
-                    };
-                });
+                        return {
+                            source: 'musicbrainz',
+                            mbid: rg.id,
+                            collectionId: 'mb-' + rg.id,
+                            artistName: artistCredit || 'Onbekende artiest',
+                            collectionName: rg.title || 'Onbekend album',
+                            artworkUrl100: `https://coverartarchive.org/release-group/${rg.id}/front-500`,
+                            releaseDate: rg['first-release-date'] || '',
+                            primaryGenreName: formattedGenre,
+                            trackCount: 0,
+                            collectionExplicitness: 'notExplicit',
+                            relevanceScore: rg.score || 50
+                        };
+                    });
             } catch (err) {
                 console.warn('MusicBrainz zoekopdracht overgeslagen:', err);
                 return [];
@@ -1424,16 +1438,41 @@
             `;
 
             try {
-                const encodedQuery = encodeURIComponent(query);
-                const [itunesNL, itunesUS, mbResults] = await Promise.all([
-                    fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=NL&entity=album&limit=15`).catch(() => ({ results: [] })),
-                    fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=US&entity=album&limit=10`).catch(() => ({ results: [] })),
+                const normalizedSearch = query.replace(/\s+-\s+/g, ' ').trim();
+                const encodedQuery = encodeURIComponent(normalizedSearch);
+
+                const [itunesAlbumNL, itunesSongNL, itunesAlbumUS, mbResults] = await Promise.all([
+                    fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=NL&entity=album&limit=20`).catch(() => ({ results: [] })),
+                    fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=NL&entity=song&limit=20`).catch(() => ({ results: [] })),
+                    fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=US&entity=album&limit=15`).catch(() => ({ results: [] })),
                     searchMusicBrainzAlbums(query)
                 ]);
 
+                // Haal ook unieke albums uit song-resultaten (vindt klassiekers als Nevermind & Dark Side of the Moon direct)
+                const albumsFromSongs = [];
+                const seenSongColIds = new Set();
+                (Array.isArray(itunesSongNL.results) ? itunesSongNL.results : []).forEach(song => {
+                    if (song.collectionId && song.collectionName && !seenSongColIds.has(song.collectionId)) {
+                        seenSongColIds.add(song.collectionId);
+                        albumsFromSongs.push({
+                            wrapperType: 'collection',
+                            collectionId: song.collectionId,
+                            artistName: song.artistName,
+                            collectionName: song.collectionName,
+                            artworkUrl100: song.artworkUrl100,
+                            releaseDate: song.releaseDate,
+                            primaryGenreName: song.primaryGenreName,
+                            trackCount: song.trackCount || 0,
+                            collectionExplicitness: song.collectionExplicitness || 'notExplicit',
+                            source: 'itunes'
+                        });
+                    }
+                });
+
                 const itunesItems = [
-                    ...(Array.isArray(itunesNL.results) ? itunesNL.results : []),
-                    ...(Array.isArray(itunesUS.results) ? itunesUS.results : [])
+                    ...(Array.isArray(itunesAlbumNL.results) ? itunesAlbumNL.results : []),
+                    ...albumsFromSongs,
+                    ...(Array.isArray(itunesAlbumUS.results) ? itunesAlbumUS.results : [])
                 ].map(item => ({ ...item, source: 'itunes' }));
 
                 const combinedRaw = [...itunesItems, ...mbResults];
@@ -1442,6 +1481,8 @@
                 combinedRaw.forEach(item => {
                     const normArtist = (item.artistName || '').toLowerCase().trim();
                     const normAlbum = (item.collectionName || '').toLowerCase().trim();
+                    if (!normArtist || !normAlbum) return;
+
                     const key = item.source === 'itunes'
                         ? `itunes|${normArtist}|${normAlbum}|${item.trackCount || 0}`
                         : `mb|${normArtist}|${normAlbum}`;
@@ -1461,6 +1502,7 @@
                     }
                 });
 
+                const queryTokens = normalizedSearch.toLowerCase().split(/\s+/).filter(Boolean);
                 const uniqueResults = [];
                 const seenRefs = new Set();
                 dedupedMap.forEach((val, k) => {
@@ -1470,9 +1512,20 @@
                     }
                 });
 
-                lastApiSearchResults = uniqueResults;
+                // Sorteer op relevantie: exacte matches op artiest + albumtitel bovenaan
+                uniqueResults.sort((a, b) => {
+                    const hayA = `${a.artistName} ${a.collectionName}`.toLowerCase();
+                    const hayB = `${b.artistName} ${b.collectionName}`.toLowerCase();
+                    const matchesA = queryTokens.filter(t => hayA.includes(t)).length;
+                    const matchesB = queryTokens.filter(t => hayB.includes(t)).length;
+                    if (matchesB !== matchesA) return matchesB - matchesA;
+                    // Kortere originele albumtitel (bijv. "Nevermind") boven "Nevermind (30th Anniversary Super Deluxe)"
+                    return (a.collectionName || '').length - (b.collectionName || '').length;
+                });
 
-                if (uniqueResults.length === 0) {
+                lastApiSearchResults = uniqueResults.slice(0, 25);
+
+                if (lastApiSearchResults.length === 0) {
                     body.innerHTML = `
                         <div class="text-center py-10 px-4">
                             <p class="font-serif text-lg font-bold text-ink mb-1">Geen albums gevonden</p>
@@ -1482,7 +1535,7 @@
                     return;
                 }
 
-                body.innerHTML = uniqueResults.map((item, idx) => {
+                body.innerHTML = lastApiSearchResults.map((item, idx) => {
                     const highResArt = item.source === 'musicbrainz'
                         ? item.artworkUrl100
                         : (item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '600x600bb') : FALLBACK_COVER);
