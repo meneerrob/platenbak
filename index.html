@@ -199,6 +199,15 @@
             box-shadow: 0 2px 6px rgba(0,0,0,0.12);
         }
 
+        .wanted-stamp {
+            transform: rotate(-7deg);
+            border: 2px solid #C87D28;
+            color: #9A5B13;
+            background-color: rgba(247, 242, 231, 0.94);
+            letter-spacing: 0.08em;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+        }
+
         .explicit-badge {
             border: 1.5px solid #231D1A;
             background-color: rgba(247, 242, 231, 0.94);
@@ -256,17 +265,15 @@
                         </div>
                     </div>
                     <div class="min-w-0">
-                        <h1 class="font-serif text-lg sm:text-2xl font-bold tracking-tight text-ink leading-none truncate">
+                        <h1 id="app-main-title" class="font-serif text-lg sm:text-2xl font-bold tracking-tight text-ink leading-none truncate">
                             De Platenbak
                         </h1>
-                        <p id="sync-status-label" class="text-[11px] font-mono text-walnut/80 mt-0.5 truncate">
-                            Vinyl Wishlist &amp; Collectie
-                        </p>
+                        <p id="sync-status-label" class="hidden text-[11px] font-mono text-walnut/80 mt-0.5 truncate"></p>
                     </div>
                 </div>
 
                 <!-- Account & Instellingen knop -->
-                <button id="open-auth-btn" type="button" class="relative px-2.5 sm:px-3 py-1.5 rounded-xl bg-cardboard hover:bg-mustard/25 border border-walnut/30 text-ink font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0">
+                <button id="open-auth-btn" type="button" class="relative px-3 sm:px-3.5 py-1.5 rounded-xl bg-cardboard hover:bg-mustard/25 border border-walnut/30 text-ink font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0">
                     <span id="auth-status-dot" class="w-2 h-2 rounded-full bg-walnut/40"></span>
                     <span id="auth-btn-label" class="max-w-[115px] truncate">Inloggen</span>
                     <span id="admin-unread-badge" class="hidden px-1.5 py-0.2 rounded-full bg-burnt text-paper font-mono text-[10px] font-bold leading-tight">0</span>
@@ -1015,6 +1022,7 @@
         }
 
         function updateCloudStatusUI(customNote = '') {
+            const appTitleEl = document.getElementById('app-main-title');
             const statusLabel = document.getElementById('sync-status-label');
             const authBtnLabel = document.getElementById('auth-btn-label');
             const statusDot = document.getElementById('auth-status-dot');
@@ -1029,7 +1037,11 @@
 
             if (cloudState.sharedViewUid) {
                 const owner = cloudState.sharedOwnerName || 'Gedeelde platenbak';
-                statusLabel.textContent = `Gedeelde collectie van ${owner} (alleen lezen)`;
+                if (appTitleEl) appTitleEl.textContent = `De Platenbak van ${owner}`;
+                if (statusLabel) {
+                    statusLabel.textContent = 'Alleen-lezen weergave';
+                    statusLabel.classList.remove('hidden');
+                }
                 authBtnLabel.textContent = 'Mijn bak';
                 if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-mustard';
                 return;
@@ -1037,11 +1049,13 @@
 
             if (cloudState.user) {
                 const displayName = getUserDisplayName(cloudState.user);
-                authBtnLabel.textContent = displayName;
+                if (appTitleEl) appTitleEl.textContent = `De Platenbak van ${displayName}`;
+                if (statusLabel) {
+                    statusLabel.textContent = '';
+                    statusLabel.classList.add('hidden');
+                }
+                authBtnLabel.textContent = 'Menu';
                 if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-olive';
-                statusLabel.textContent = customNote
-                    ? `${customNote} • ${displayName}`
-                    : `Cloud sync actief • ${displayName}`;
                 if (footerInfo) {
                     footerInfo.textContent = `De Platenbak • Gesynchroniseerd via Cloud Firestore (${displayName}) • iTunes & MusicBrainz`;
                 }
@@ -1064,11 +1078,13 @@
                 }
                 updateAdminFeedbackUI();
             } else {
+                if (appTitleEl) appTitleEl.textContent = 'De Platenbak';
+                if (statusLabel) {
+                    statusLabel.textContent = '';
+                    statusLabel.classList.add('hidden');
+                }
                 authBtnLabel.textContent = 'Inloggen';
                 if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-walnut/40';
-                statusLabel.textContent = cloudState.enabled
-                    ? 'Lokale modus • Log in voor cloud-sync'
-                    : 'Lokale modus • Bezig met verbinden...';
                 if (footerInfo) {
                     footerInfo.textContent = 'De Platenbak • Gegevens worden lokaal & via Cloud Firestore bewaard • iTunes & MusicBrainz';
                 }
@@ -1741,7 +1757,7 @@
 
                     return `
                         <div class="flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0">
-                            <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
+                            <div onclick="previewSearchResult(${idx})" title="Klik om albumdetails & tracklist te bekijken" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10 cursor-pointer">
                                 <img 
                                     src="${highResArt}" 
                                     alt="${safeAlbum}" 
@@ -1752,13 +1768,14 @@
                                     <span class="absolute bottom-1 right-1 bg-vinyl/90 text-paper font-mono text-[9px] font-bold px-1 rounded">E</span>
                                 ` : ''}
                             </div>
-                            <div class="flex-1 min-w-0">
+                            <div onclick="previewSearchResult(${idx})" title="Klik om albumdetails & tracklist te bekijken" class="flex-1 min-w-0 cursor-pointer">
                                 <p class="text-xs sm:text-sm font-bold text-walnut truncate">${safeArtist}</p>
-                                <h4 class="font-serif font-normal text-ink text-sm sm:text-base leading-snug break-words mt-0.5">${safeAlbum}</h4>
+                                <h4 class="font-serif font-normal text-ink text-sm sm:text-base leading-snug break-words mt-0.5 hover:text-burnt transition">${safeAlbum}</h4>
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono text-walnut/85">
                                     ${releaseYear ? `<span class="bg-paper px-1.5 py-0.5 rounded border border-walnut/15 font-bold">${releaseYear}</span>` : ''}
                                     ${genre ? `<span class="bg-paper px-1.5 py-0.5 rounded border border-walnut/15 truncate max-w-[110px]">${genre}</span>` : ''}
                                     <span>${item.trackCount ? item.trackCount + ' nummers' : sourceBadge}</span>
+                                    <span class="text-burnt font-semibold underline decoration-burnt/40">Bekijk</span>
                                 </div>
                             </div>
                             <button 
@@ -1784,6 +1801,307 @@
                     </div>
                 `;
             }
+        }
+
+        async function fetchSearchResultDetails(item) {
+            let tracks = [];
+            let totalDurationMs = 0;
+            let copyright = item.copyright || '';
+            let releaseDate = item.releaseDate || '';
+            let genre = item.primaryGenreName || '';
+
+            if (item.source === 'musicbrainz' && item.mbid) {
+                try {
+                    const rgRes = await fetch(`https://musicbrainz.org/ws/2/release-group/${item.mbid}?inc=releases&fmt=json`, {
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (rgRes.ok) {
+                        const rgData = await rgRes.json();
+                        if (!releaseDate && rgData['first-release-date']) {
+                            releaseDate = rgData['first-release-date'];
+                        }
+                        const releases = Array.isArray(rgData.releases) ? rgData.releases : [];
+                        const official = releases.find(r => r.status === 'Official') || releases[0];
+                        if (official && official.id) {
+                            const relRes = await fetch(`https://musicbrainz.org/ws/2/release/${official.id}?inc=recordings+labels&fmt=json`, {
+                                headers: { 'Accept': 'application/json' }
+                            });
+                            if (relRes.ok) {
+                                const relData = await relRes.json();
+                                if (Array.isArray(relData['label-info']) && relData['label-info'][0]?.label?.name) {
+                                    copyright = relData['label-info'][0].label.name;
+                                }
+                                const mediaList = Array.isArray(relData.media) ? relData.media : [];
+                                mediaList.forEach(m => {
+                                    (m.tracks || []).forEach(t => {
+                                        const ms = Number(t.length) || 0;
+                                        totalDurationMs += ms;
+                                        tracks.push({
+                                            title: t.title || 'Onbekend nummer',
+                                            duration: formatDuration(ms),
+                                            durationMs: ms,
+                                            previewUrl: ''
+                                        });
+                                    });
+                                });
+                            }
+                        }
+                    }
+                } catch (mbErr) {
+                    console.warn('Kon MusicBrainz tracklist niet ophalen:', mbErr);
+                }
+            } else if (item.collectionId) {
+                try {
+                    const lookupUrl = `https://itunes.apple.com/lookup?id=${item.collectionId}&entity=song`;
+                    const data = await fetchItunesData(lookupUrl);
+                    if (Array.isArray(data.results)) {
+                        const collectionInfo = data.results.find(entry => entry.wrapperType === 'collection');
+                        if (collectionInfo) {
+                            if (collectionInfo.copyright) copyright = collectionInfo.copyright;
+                            if (!releaseDate && collectionInfo.releaseDate) releaseDate = collectionInfo.releaseDate;
+                            if (!genre && collectionInfo.primaryGenreName) genre = collectionInfo.primaryGenreName;
+                        }
+
+                        const songEntries = data.results
+                            .filter(entry => entry.wrapperType === 'track' && entry.trackName)
+                            .sort((a, b) => (a.discNumber - b.discNumber) || (a.trackNumber - b.trackNumber));
+
+                        tracks = songEntries.map(t => {
+                            const ms = Number(t.trackTimeMillis) || 0;
+                            totalDurationMs += ms;
+                            return {
+                                title: t.trackName,
+                                duration: formatDuration(ms),
+                                durationMs: ms,
+                                previewUrl: t.previewUrl || ''
+                            };
+                        });
+                    }
+                } catch (err) {
+                    console.warn('Kon tracklist niet ophalen:', err);
+                }
+            }
+
+            const highResArt = item.source === 'musicbrainz'
+                ? item.artworkUrl100
+                : (item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '600x600bb') : FALLBACK_COVER);
+
+            const isExplicit = item.collectionExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit';
+
+            return {
+                collectionId: item.collectionId,
+                artist: item.artistName || 'Onbekende artiest',
+                album: item.collectionName || 'Onbekend album',
+                artwork: highResArt,
+                releaseDate: releaseDate,
+                releaseYear: extractYear(releaseDate),
+                genre: genre,
+                copyright: copyright,
+                totalDurationMs: totalDurationMs,
+                explicit: isExplicit,
+                tracks: tracks
+            };
+        }
+
+        async function previewSearchResult(resultIndex) {
+            const item = lastApiSearchResults[resultIndex];
+            if (!item) return;
+
+            const existing = state.records.find(r => r.collectionId === item.collectionId);
+            if (existing) {
+                document.getElementById('search-modal').classList.add('hidden');
+                openDetailModal(existing.id);
+                return;
+            }
+
+            const modal = document.getElementById('detail-modal');
+            const body = document.getElementById('detail-modal-body');
+            state.activeDetailRecordId = null;
+
+            body.innerHTML = `
+                <div class="py-12 flex flex-col items-center justify-center text-walnut">
+                    <div class="w-12 h-12 rounded-full bg-vinyl flex items-center justify-center animate-spin-slow mb-3 border-2 border-mustard">
+                        <div class="w-3.5 h-3.5 rounded-full bg-burnt"></div>
+                    </div>
+                    <p class="text-sm font-medium">Albumgegevens &amp; tracklist ophalen...</p>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+
+            const details = await fetchSearchResultDetails(item);
+            item._cachedDetails = details;
+
+            const safeArtist = escapeHtml(details.artist);
+            const safeAlbum = escapeHtml(details.album);
+            const fullDate = formatFullReleaseDate(details.releaseDate, details.releaseYear);
+            const genre = escapeHtml(details.genre || 'Onbekend genre');
+            const copyright = escapeHtml(details.copyright || '');
+            const tracks = Array.isArray(details.tracks) ? details.tracks : [];
+            const totalDurationStr = formatTotalDuration(details.totalDurationMs, tracks);
+            const lpFormat = estimateLpFormat(details.totalDurationMs, tracks.length);
+
+            const tracksHtml = tracks.length > 0
+                ? tracks.map((t, idx) => `
+                    <div class="flex items-center justify-between gap-3 py-2 px-3 rounded-xl">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="font-mono text-xs text-walnut/60 w-5 text-right shrink-0">${idx + 1}.</span>
+                            <span class="text-sm truncate text-ink">${escapeHtml(t.title)}</span>
+                        </div>
+                        <span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration || '')}</span>
+                    </div>
+                `).join('')
+                : `<p class="text-sm text-walnut/75 italic py-4 text-center">Geen tracklist beschikbaar voor deze uitgave.</p>`;
+
+            body.innerHTML = `
+                <div class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+                    <div class="w-44 sm:w-48 shrink-0">
+                        <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
+                            <img 
+                                src="${details.artwork || FALLBACK_COVER}" 
+                                alt="${safeAlbum}" 
+                                onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                class="w-full h-full object-cover"
+                            >
+                            <div class="sleeve-wear absolute inset-0"></div>
+                            ${details.explicit ? `
+                                <div class="explicit-badge absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[8px] font-mono font-bold uppercase tracking-tighter text-center">
+                                    <div>PARENTAL</div>
+                                    <div class="text-[7px] border-t border-ink/40 mt-0.5 pt-0.5">ADVISORY</div>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="w-full mt-4 flex flex-col gap-2">
+                            <button 
+                                onclick="confirmAddFromPreview(${resultIndex}, this)"
+                                class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-burnt text-paper hover:bg-[#c24d2b] transition shadow-sm cursor-pointer"
+                            >
+                                + Toevoegen aan platenbak
+                            </button>
+                            <button 
+                                onclick="backToSearchResults()"
+                                class="w-full py-2 px-4 rounded-xl text-xs font-semibold text-walnut hover:bg-walnut/10 border border-walnut/25 transition cursor-pointer"
+                            >
+                                &larr; Terug naar zoekresultaten
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 w-full min-w-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
+                                ${genre}
+                            </span>
+                            ${lpFormat ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
+                                    ${lpFormat}
+                                </span>
+                            ` : ''}
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cardboard border border-walnut/20 text-walnut font-bold">
+                                Voorbeeld
+                            </span>
+                        </div>
+
+                        <p class="text-base sm:text-lg font-bold text-ink mt-1">${safeArtist}</p>
+                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
+
+                        <div class="mt-3 p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
+                            <div>
+                                <span class="block font-mono text-[10px] uppercase tracking-wider text-walnut/70">Release</span>
+                                <span class="font-semibold text-ink">${fullDate || 'Onbekend'}</span>
+                            </div>
+                            <div>
+                                <span class="block font-mono text-[10px] uppercase tracking-wider text-walnut/70">Speelduur</span>
+                                <span class="font-semibold text-ink">${totalDurationStr || 'Onbekend'}</span>
+                            </div>
+                            ${copyright ? `
+                                <div class="col-span-2 pt-1.5 border-t border-walnut/10">
+                                    <span class="block font-mono text-[10px] uppercase tracking-wider text-walnut/70">Label / Uitgave</span>
+                                    <span class="font-medium text-walnut text-[11px]">${copyright}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-walnut/20">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-mono text-xs font-bold uppercase tracking-wider text-walnut">
+                                    Tracklist (${tracks.length})
+                                </span>
+                            </div>
+                            <div class="divide-y divide-walnut/10 bg-cardboard/40 rounded-2xl p-1.5">
+                                ${tracksHtml}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function backToSearchResults() {
+            document.getElementById('detail-modal').classList.add('hidden');
+            document.getElementById('search-modal').classList.remove('hidden');
+        }
+
+        async function confirmAddFromPreview(resultIndex, btnElement) {
+            await addAlbumFromSearchIndex(resultIndex, btnElement, true);
+        }
+
+        async function addAlbumFromSearchIndex(resultIndex, btnElement, goDirectlyToCrate = false) {
+            const item = lastApiSearchResults[resultIndex];
+            if (!item) return;
+
+            const collectionId = item.collectionId;
+            if (state.records.some(r => r.collectionId === collectionId)) {
+                showToast('Deze LP staat al in je platenbak.', 'info');
+                if (goDirectlyToCrate) {
+                    document.getElementById('detail-modal').classList.add('hidden');
+                    document.getElementById('search-modal').classList.add('hidden');
+                }
+                return;
+            }
+
+            if (btnElement) {
+                btnElement.disabled = true;
+                btnElement.textContent = 'Laden...';
+            }
+
+            const details = item._cachedDetails || await fetchSearchResultDetails(item);
+
+            const newRecord = {
+                id: 'lp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                collectionId: collectionId,
+                artist: details.artist,
+                album: details.album,
+                artwork: details.artwork,
+                releaseDate: details.releaseDate,
+                releaseYear: details.releaseYear,
+                genre: details.genre,
+                copyright: details.copyright,
+                totalDurationMs: details.totalDurationMs,
+                explicit: details.explicit,
+                tracks: details.tracks,
+                purchased: false,
+                addedAt: Date.now()
+            };
+
+            state.records.unshift(newRecord);
+            saveRecords();
+            render();
+
+            if (goDirectlyToCrate) {
+                document.getElementById('detail-modal').classList.add('hidden');
+                document.getElementById('search-modal').classList.add('hidden');
+                showToast(`"${newRecord.album}" toegevoegd aan je platenbak!`);
+                return;
+            }
+
+            if (btnElement) {
+                btnElement.textContent = '✓ In bak';
+                btnElement.className = 'px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 bg-olive/20 text-olive border border-olive/30 cursor-default';
+            }
+
+            showToast(`"${newRecord.album}" toegevoegd aan je platenbak!`);
+        }
         }
 
         async function addAlbumFromSearchIndex(resultIndex, btnElement) {
@@ -2099,22 +2417,17 @@
                     const lpFormat = estimateLpFormat(record.totalDurationMs, trackCount);
 
                     return `
-                        <article class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition">
-                            <div onclick="openDetailModal('${record.id}')" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-vinyl shrink-0 cursor-pointer shadow-xs">
+                        <article onclick="openDetailModal('${record.id}')" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer">
+                            <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-vinyl shrink-0 shadow-xs">
                                 <img 
                                     src="${record.artwork || FALLBACK_COVER}" 
                                     alt="${safeAlbum}"
                                     onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
-                                    class="w-full h-full object-cover ${record.purchased ? 'opacity-75 saturate-75' : ''}"
+                                    class="w-full h-full object-cover ${record.purchased ? 'opacity-80 saturate-75' : ''}"
                                 >
-                                ${record.purchased ? `
-                                    <span class="absolute inset-0 bg-olive/35 flex items-center justify-center">
-                                        <span class="bg-paper/95 text-olive font-mono font-bold text-[9px] px-1.5 py-0.5 rounded uppercase">Gekocht</span>
-                                    </span>
-                                ` : ''}
                             </div>
 
-                            <div onclick="openDetailModal('${record.id}')" class="flex-1 min-w-0 cursor-pointer">
+                            <div class="flex-1 min-w-0">
                                 <p class="text-xs sm:text-sm font-bold text-ink truncate group-hover:text-burnt transition">${safeArtist}</p>
                                 <h3 class="font-serif font-normal text-sm sm:text-base text-walnut truncate">${safeAlbum}</h3>
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] sm:text-[11px] font-mono text-walnut/85">
@@ -2125,29 +2438,12 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button 
-                                    onclick="togglePurchased('${record.id}')"
-                                    title="${record.purchased ? 'Zet terug op gezocht' : 'Markeer als gekocht'}"
-                                    class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                                        record.purchased
-                                            ? 'bg-olive/20 text-olive border border-olive/30'
-                                            : 'bg-paper hover:bg-burnt hover:text-paper text-ink border border-walnut/25'
-                                    }"
-                                >
-                                    ${record.purchased ? '✓' : 'Gekocht'}
-                                </button>
-                                ${!cloudState.sharedViewUid ? `
-                                    <button 
-                                        onclick="deleteRecord('${record.id}')"
-                                        title="Verwijder uit bak"
-                                        class="p-2 rounded-xl text-walnut/70 hover:text-burnt hover:bg-burnt/10 transition cursor-pointer"
-                                    >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                        </svg>
-                                    </button>
-                                ` : ''}
+                            <div class="shrink-0">
+                                <span class="inline-block px-2.5 py-1 rounded-lg font-mono font-bold text-[10px] sm:text-xs uppercase ${
+                                    record.purchased ? 'purchased-stamp' : 'wanted-stamp'
+                                }">
+                                    ${record.purchased ? 'Gekocht' : 'Gezocht'}
+                                </span>
                             </div>
                         </article>
                     `;
@@ -2169,11 +2465,10 @@
                 if (lpFormat) metaParts.push(lpFormat);
 
                 return `
-                    <article class="vinyl-card group flex flex-col min-w-0 max-w-full">
+                    <article onclick="openDetailModal('${record.id}')" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer">
                         <!-- Platenhoes + uitschuivend vinyl -->
                         <div 
-                            onclick="openDetailModal('${record.id}')" 
-                            class="vinyl-card-wrapper relative aspect-square w-full max-w-full overflow-hidden rounded-xl mb-2.5 sm:mb-3 cursor-pointer select-none pr-7 sm:pr-9"
+                            class="vinyl-card-wrapper relative aspect-square w-full max-w-full overflow-hidden rounded-xl mb-2.5 sm:mb-3 select-none pr-7 sm:pr-9"
                             title="Klik voor tracklist & details"
                         >
                             <!-- Vinylplaat op de achtergrond -->
@@ -2189,12 +2484,10 @@
                                 >
                                 <div class="sleeve-wear absolute inset-0"></div>
 
-                                <!-- Gekocht stempel -->
-                                ${record.purchased ? `
-                                    <div class="absolute top-2.5 left-2.5 purchased-stamp px-2 py-0.5 rounded-md font-mono font-bold text-[10px] sm:text-xs uppercase">
-                                        Gekocht
-                                    </div>
-                                ` : ''}
+                                <!-- Status stempel (Gekocht groen / Gezocht warm oker-oranje) -->
+                                <div class="absolute top-2.5 left-2.5 ${record.purchased ? 'purchased-stamp' : 'wanted-stamp'} px-2 py-0.5 rounded-md font-mono font-bold text-[10px] sm:text-xs uppercase">
+                                    ${record.purchased ? 'Gekocht' : 'Gezocht'}
+                                </div>
 
                                 <!-- Explicit / Parental Advisory stempel rechtsboven -->
                                 ${record.explicit ? `
@@ -2207,55 +2500,19 @@
                         </div>
 
                         <!-- Artiest (dikgedrukt boven), Titel (normaal daaronder) & Metadata -->
-                        <div class="flex-1 flex flex-col justify-between px-0.5">
-                            <div onclick="openDetailModal('${record.id}')" class="cursor-pointer">
-                                <p class="text-xs sm:text-sm font-bold text-ink line-clamp-1 group-hover:text-burnt transition">
-                                    ${safeArtist}
-                                </p>
-                                <h3 class="font-serif font-normal text-sm sm:text-base text-walnut leading-snug line-clamp-1 mt-0.5">
-                                    ${safeAlbum}
-                                </h3>
-                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] sm:text-[11px] font-mono text-walnut/85">
-                                    ${metaParts.length > 0 ? `<span class="font-bold text-ink/80">${metaParts.join(' &bull; ')}</span>` : ''}
-                                    ${genre ? `
-                                        <span class="text-[9px] sm:text-[10px] uppercase tracking-wider px-1.5 py-0.2 rounded bg-cardboard border border-walnut/20 text-walnut truncate max-w-[110px]">
-                                            ${genre}
-                                        </span>
-                                    ` : ''}
-                                </div>
-                            </div>
-
-                            <!-- Actieknoppen onder de kaart -->
-                            <div class="mt-2.5 pt-2 border-t border-walnut/15 flex items-center justify-between gap-1.5">
-                                <button 
-                                    onclick="togglePurchased('${record.id}')"
-                                    class="flex-1 py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center justify-center gap-1 cursor-pointer ${
-                                        record.purchased
-                                            ? 'bg-olive/15 text-olive hover:bg-olive/25 border border-olive/30'
-                                            : 'bg-cardboard hover:bg-mustard/25 text-ink border border-walnut/20'
-                                    }"
-                                >
-                                    ${record.purchased ? `
-                                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
-                                        </svg>
-                                        <span>Gekocht</span>
-                                    ` : `
-                                        <span class="w-3 h-3 rounded-full border border-walnut/60 inline-block shrink-0"></span>
-                                        <span class="truncate">Markeer gekocht</span>
-                                    `}
-                                </button>
-
-                                ${!cloudState.sharedViewUid ? `
-                                    <button 
-                                        onclick="deleteRecord('${record.id}')"
-                                        title="Verwijder uit platenbak"
-                                        class="p-1.5 rounded-lg text-walnut/60 hover:text-burnt hover:bg-burnt/10 transition cursor-pointer shrink-0"
-                                    >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                        </svg>
-                                    </button>
+                        <div class="flex-1 flex flex-col px-0.5">
+                            <p class="text-xs sm:text-sm font-bold text-ink line-clamp-1 group-hover:text-burnt transition">
+                                ${safeArtist}
+                            </p>
+                            <h3 class="font-serif font-normal text-sm sm:text-base text-walnut leading-snug line-clamp-1 mt-0.5">
+                                ${safeAlbum}
+                            </h3>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] sm:text-[11px] font-mono text-walnut/85">
+                                ${metaParts.length > 0 ? `<span class="font-bold text-ink/80">${metaParts.join(' &bull; ')}</span>` : ''}
+                                ${genre ? `
+                                    <span class="text-[9px] sm:text-[10px] uppercase tracking-wider px-1.5 py-0.2 rounded bg-cardboard border border-walnut/20 text-walnut truncate max-w-[110px]">
+                                        ${genre}
+                                    </span>
                                 ` : ''}
                             </div>
                         </div>
