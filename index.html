@@ -506,6 +506,7 @@
                             <input type="text" id="follow-link-input" placeholder="Plak hier een deellink..." autocomplete="off" class="flex-1 min-w-0 px-3 py-1.5 bg-paper border border-walnut/30 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:border-burnt">
                             <button type="submit" class="px-3 py-1.5 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer shrink-0">Volg</button>
                         </form>
+                        <div id="followed-list" class="hidden pt-2 mt-1 border-t border-walnut/15 space-y-1.5"></div>
                     </div>
 
                     <!-- Collectie Delen (Link + WhatsApp/Tekst) -->
@@ -822,6 +823,7 @@
             following: false,
             pendingFollowUid: '',
             followUpdates: {},
+            followedList: [],
             activeFollowUid: ''
         };
 
@@ -1300,7 +1302,9 @@
                         checkFollowedUpdates();
                     } else {
                         cloudState.followUpdates = {};
+                        cloudState.followedList = [];
                         renderFollowUpdates();
+                        renderFollowedList();
                         updateCloudStatusUI();
                         if (cloudState.pendingFollowUid) {
                             document.getElementById('auth-modal').classList.remove('hidden');
@@ -1634,6 +1638,36 @@
             }
         }
 
+        function renderFollowedList() {
+            const box = document.getElementById('followed-list');
+            if (!box) return;
+            const list = (cloudState.followedList || []).slice()
+                .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+            if (list.length === 0) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <p class="text-[11px] font-mono uppercase tracking-wider text-walnut/80">Je volgt (${list.length})</p>
+                ${list.map(item => `
+                    <div class="flex items-center gap-2 p-2 bg-paper border border-walnut/15 rounded-xl">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-ink truncate">${escapeHtml(item.name)}</p>
+                            ${item.unshared ? '<p class="text-[10px] font-mono text-walnut/70">Deelt zijn bak niet meer</p>' : ''}
+                        </div>
+                        ${item.unshared ? '' : `
+                            <a href="${escapeHtml(window.location.pathname)}?deel=${encodeURIComponent(item.uid)}" target="_blank" rel="noopener"
+                               class="px-2.5 py-1 rounded-lg bg-walnut hover:bg-ink text-paper font-semibold text-[11px] transition shrink-0">Bekijk bak</a>
+                        `}
+                        <button type="button" data-followed-unfollow="${escapeHtml(item.uid)}"
+                            class="px-2.5 py-1 rounded-lg border border-walnut/30 text-walnut font-semibold text-[11px] hover:bg-walnut/10 transition cursor-pointer shrink-0">Ontvolgen</button>
+                    </div>
+                `).join('')}
+            `;
+        }
+
         async function followUser(targetUid) {
             if (!cloudState.user || !cloudState.db || !cloudState.firestoreApi) {
                 showToast('Log eerst in om een platenbak te volgen.', 'info');
@@ -1663,6 +1697,9 @@
                     followedAt: Date.now()
                 });
                 if (cloudState.sharedViewUid === targetUid) cloudState.following = true;
+                cloudState.followedList = cloudState.followedList.filter(x => x.uid !== targetUid);
+                cloudState.followedList.push({ uid: targetUid, name, unshared: false });
+                renderFollowedList();
                 showToast(`Je volgt nu de platenbak van ${name}.`);
                 return true;
             } catch (err) {
@@ -1674,15 +1711,18 @@
 
         async function unfollowUser(targetUid, skipConfirm = false) {
             if (!cloudState.user || !cloudState.db || !isValidUid(targetUid)) return false;
-            const known = cloudState.followUpdates[targetUid];
+            const known = cloudState.followUpdates[targetUid]
+                || cloudState.followedList.find(x => x.uid === targetUid);
             const name = (known && known.name) || cloudState.sharedOwnerName || 'deze bak';
             if (!skipConfirm && !confirm(`Wil je de platenbak van ${name} niet meer volgen?`)) return false;
             try {
                 const { doc, deleteDoc } = cloudState.firestoreApi;
                 await deleteDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'following', targetUid));
                 delete cloudState.followUpdates[targetUid];
+                cloudState.followedList = cloudState.followedList.filter(x => x.uid !== targetUid);
                 if (cloudState.sharedViewUid === targetUid) cloudState.following = false;
                 renderFollowUpdates();
+                renderFollowedList();
                 updateFollowBar();
                 showToast('Je volgt deze platenbak niet meer.', 'info');
                 return true;
@@ -1706,13 +1746,19 @@
             }
 
             const results = {};
+            const listEntries = {};
             await Promise.all(followSnap.docs.map(async (followDoc) => {
                 const friendUid = followDoc.id;
                 const f = followDoc.data() || {};
+                listEntries[friendUid] = { uid: friendUid, name: String(f.name || 'Vriend').slice(0, 60), unshared: false };
                 try {
                     const sharedSnap = await getDoc(doc(cloudState.db, 'shared_wishlists', friendUid));
-                    if (!sharedSnap.exists()) return; // niet (meer) gedeeld: stil negeren
+                    if (!sharedSnap.exists()) {
+                        listEntries[friendUid].unshared = true; // geen melding, wel zichtbaar in de lijst
+                        return;
+                    }
                     const data = sharedSnap.data();
+                    listEntries[friendUid].name = String(data.ownerName || f.name || 'Vriend').slice(0, 60);
                     const updatedAt = Number(data.updatedAt) || 0;
                     if (updatedAt <= (Number(f.seenUpdatedAt) || 0)) return;
 
@@ -1734,7 +1780,9 @@
             }));
 
             cloudState.followUpdates = results;
+            cloudState.followedList = Object.values(listEntries);
             renderFollowUpdates();
+            renderFollowedList();
         }
 
         function renderFollowUpdates() {
@@ -1919,6 +1967,11 @@
 
             document.getElementById('privacy-share-toggle').addEventListener('change', handlePrivacyToggle);
 
+            document.getElementById('followed-list').addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-followed-unfollow]');
+                if (btn) unfollowUser(btn.getAttribute('data-followed-unfollow'));
+            });
+
             document.getElementById('follow-link-form').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const input = document.getElementById('follow-link-input');
@@ -2005,8 +2058,10 @@
                 state.records = [];
                 cloudState.localBackupRecords = [];
                 cloudState.followUpdates = {};
+                cloudState.followedList = [];
                 cloudState.sharingEnabled = true;
                 renderFollowUpdates();
+                renderFollowedList();
                 try {
                     localStorage.removeItem(STORAGE_KEY);
                     localStorage.removeItem('de_platenbak_vinyl_wishlist_v1');
