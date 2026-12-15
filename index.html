@@ -320,6 +320,18 @@
     <!-- ===================================================================== -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 overflow-x-hidden">
 
+        <!-- Volgen: balk in gedeelde weergave -->
+        <section id="follow-bar" class="hidden mb-4 p-3 rounded-2xl bg-cardboard border border-walnut/20 flex flex-wrap items-center justify-between gap-2.5">
+            <p id="follow-bar-text" class="text-sm text-ink min-w-0"></p>
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="follow-bar-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer"></button>
+                <button id="unfollow-bar-btn" type="button" class="hidden px-3 py-1.5 rounded-xl border border-walnut/30 text-walnut font-semibold text-xs hover:bg-walnut/10 transition cursor-pointer">Ontvolgen</button>
+            </div>
+        </section>
+
+        <!-- Meldingen: wijzigingen van bakken die je volgt -->
+        <section id="follow-updates" class="hidden mb-4 space-y-2.5"></section>
+
         <!-- Bak-overzicht & Filter-controls -->
         <section class="bg-cardboard border border-walnut/20 rounded-2xl p-3 sm:p-4 mb-5 shadow-xs">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -472,6 +484,28 @@
                         <button type="button" id="merge-local-to-cloud-btn" class="w-full py-2 px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-bold text-xs transition cursor-pointer">
                             Zet lokale platen over naar cloud-account
                         </button>
+                    </div>
+
+                    <!-- Privacy -->
+                    <div class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2.5">
+                        <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Privacy</p>
+                        <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                            <input type="checkbox" id="privacy-share-toggle" class="mt-0.5 w-4 h-4 accent-olive rounded cursor-pointer shrink-0" checked>
+                            <span class="text-xs">
+                                <span class="block text-sm font-semibold text-ink">Mijn platenbak is deelbaar en volgbaar</span>
+                                <span class="block text-walnut/85 mt-0.5">Uit: je deellink werkt niet meer, de gedeelde kopie wordt verwijderd en niemand kan je bak bekijken of volgen. Wie je al volgde, ziet geen wijzigingen meer.</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <!-- Een bak volgen via link -->
+                    <div class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2.5">
+                        <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Een bak volgen</p>
+                        <p class="text-xs text-walnut/85">Plak een deellink. Op je startpagina zie je daarna wanneer er iets in die bak verandert.</p>
+                        <form id="follow-link-form" class="flex gap-2">
+                            <input type="text" id="follow-link-input" placeholder="Plak hier een deellink..." autocomplete="off" class="flex-1 min-w-0 px-3 py-1.5 bg-paper border border-walnut/30 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:border-burnt">
+                            <button type="submit" class="px-3 py-1.5 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer shrink-0">Volg</button>
+                        </form>
                     </div>
 
                     <!-- Collectie Delen (Link + WhatsApp/Tekst) -->
@@ -712,6 +746,26 @@
     </div>
 
     <!-- ===================================================================== -->
+    <!-- MODAL 4: WIJZIGINGEN VAN EEN GEVOLGDE PLATENBAK                       -->
+    <!-- ===================================================================== -->
+    <div id="follow-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 id="follow-modal-title" class="font-serif text-xl font-bold text-ink truncate">Wijzigingen</h2>
+                    <p class="text-xs text-walnut mt-0.5">Sinds je ze voor het laatst zag</p>
+                </div>
+                <button id="close-follow-modal" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="follow-modal-body" class="p-5 sm:p-6 overflow-y-auto flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
     <!-- TOAST NOTIFICATIE (MET ONDERSTEUNING VOOR ONGEDAAN MAKEN / UNDO)       -->
     <!-- ===================================================================== -->
     <div id="toast-container" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex flex-col items-end gap-2 pointer-events-none"></div>
@@ -762,7 +816,13 @@
             sharedViewUid: null,
             sharedOwnerName: '',
             feedbackRating: 5,
-            adminFeedbackItems: []
+            adminFeedbackItems: [],
+            sharingEnabled: true,
+            sharedLoaded: false,
+            following: false,
+            pendingFollowUid: '',
+            followUpdates: {},
+            activeFollowUid: ''
         };
 
         let lastApiSearchResults = [];
@@ -777,10 +837,14 @@
             const sharedUid = urlParams.get('deel');
             if (sharedUid && sharedUid.trim()) {
                 cloudState.sharedViewUid = sharedUid.trim();
+            } else {
+                const followUid = (urlParams.get('volg') || '').trim();
+                if (isValidUid(followUid)) cloudState.pendingFollowUid = followUid;
             }
 
             loadInitialRecords();
             bindEvents();
+            bindFollowEvents();
             initAudioPlayer();
             setFeedbackRating(5);
             render();
@@ -1001,12 +1065,7 @@
                         email: cloudState.user.email || '',
                         displayName: displayName
                     });
-                    const publicShareRef = doc(cloudState.db, 'shared_wishlists', cloudState.user.uid);
-                    await setDoc(publicShareRef, {
-                        records: state.records,
-                        ownerName: displayName,
-                        updatedAt: Date.now()
-                    });
+                    await syncSharedCopy(displayName, false);
                     updateCloudStatusUI('Gesynchroniseerd');
                 } catch (err) {
                     console.error('Kon niet opslaan in Cloud Firestore:', err);
@@ -1062,6 +1121,8 @@
                         profileNameInput.value = displayName;
                     }
                     cloudStateEl.textContent = customNote || 'Live gesynchroniseerd met Cloud Firestore';
+                    const privacyToggle = document.getElementById('privacy-share-toggle');
+                    if (privacyToggle) privacyToggle.checked = cloudState.sharingEnabled;
 
                     const localCount = cloudState.localBackupRecords.length;
                     if (localCount > 0 && state.records.length === 0) {
@@ -1116,16 +1177,24 @@
                         if (sharedSnap.exists() && Array.isArray(sharedSnap.data().records)) {
                             state.records = sharedSnap.data().records;
                             cloudState.sharedOwnerName = sharedSnap.data().ownerName || 'Vriend';
+                            cloudState.sharedLoaded = true;
                             updateCloudStatusUI();
                             render();
                             showToast(`Platenbak van ${cloudState.sharedOwnerName} geopend (alleen lezen).`);
                         } else {
-                            showToast('Deze deellink bestaat niet of is nog niet gedeeld.', 'error');
+                            showToast('Deze platenbak bestaat niet of wordt niet (meer) gedeeld.', 'error');
                         }
                     } catch (shareErr) {
                         console.error('Fout bij laden gedeelde platenbak:', shareErr);
                         showToast('Kon gedeelde lijst niet openen. Controleer Firestore-regels.', 'error');
                     }
+
+                    authMod.onAuthStateChanged(auth, async (sharedViewer) => {
+                        cloudState.user = sharedViewer || null;
+                        await refreshSharedFollowState();
+                        updateFollowBar();
+                    });
+                    updateFollowBar();
                     return;
                 }
 
@@ -1147,6 +1216,7 @@
                         const { doc, getDoc, setDoc, onSnapshot, collection } = cloudState.firestoreApi;
                         const userDocRef = doc(cloudState.db, 'users', user.uid, 'wishlist', 'data');
                         const displayName = getUserDisplayName(user);
+                        await loadPrivacySettings(user.uid);
 
                         try {
                             const snap = await getDoc(userDocRef);
@@ -1156,11 +1226,7 @@
                                 saveLocalRecordsOnly();
                                 cloudState.isApplyingRemote = false;
                                 render();
-                                await setDoc(doc(cloudState.db, 'shared_wishlists', user.uid), {
-                                    records: state.records,
-                                    ownerName: displayName,
-                                    updatedAt: Date.now()
-                                });
+                                await syncSharedCopy(displayName, true);
                             } else if (cloudState.justRegistered) {
                                 cloudState.justRegistered = false;
                                 // Bewaar lokale platen zodat de merge-prompt ze kan aanbieden
@@ -1177,11 +1243,7 @@
                                     email: user.email || '',
                                     displayName: displayName
                                 });
-                                await setDoc(doc(cloudState.db, 'shared_wishlists', user.uid), {
-                                    records: [],
-                                    ownerName: displayName,
-                                    updatedAt: Date.now()
-                                });
+                                await syncSharedCopy(displayName, true);
                             } else {
                                 cloudState.isApplyingRemote = true;
                                 state.records = [];
@@ -1228,8 +1290,22 @@
 
                         updateCloudStatusUI('Gesynchroniseerd');
                         showToast(`Welkom terug, ${displayName}!`);
+
+                        if (cloudState.pendingFollowUid) {
+                            const pendingUid = cloudState.pendingFollowUid;
+                            cloudState.pendingFollowUid = '';
+                            clearFollowParamFromUrl();
+                            await followUser(pendingUid);
+                        }
+                        checkFollowedUpdates();
                     } else {
+                        cloudState.followUpdates = {};
+                        renderFollowUpdates();
                         updateCloudStatusUI();
+                        if (cloudState.pendingFollowUid) {
+                            document.getElementById('auth-modal').classList.remove('hidden');
+                            showToast('Log in of maak een account om deze platenbak te volgen.', 'info');
+                        }
                     }
                 });
 
@@ -1373,9 +1449,510 @@
             document.body.removeChild(textarea);
         }
 
+        // =====================================================================
+        // PRIVACY, VOLGEN & MELDINGEN BIJ WIJZIGINGEN
+        // =====================================================================
+        function isValidUid(uid) {
+            return typeof uid === 'string' && /^[A-Za-z0-9_-]{6,128}$/.test(uid);
+        }
+
+        function clearFollowParamFromUrl() {
+            try {
+                window.history.replaceState(null, '', window.location.pathname);
+            } catch (e) { /* negeren */ }
+        }
+
+        function extractUidFromShareInput(text) {
+            const raw = String(text || '').trim();
+            if (!raw) return '';
+            try {
+                const url = new URL(raw);
+                return (url.searchParams.get('deel') || url.searchParams.get('volg') || '').trim();
+            } catch (e) {
+                return raw;
+            }
+        }
+
+        async function loadPrivacySettings(uid) {
+            cloudState.sharingEnabled = true;
+            try {
+                const { doc, getDoc } = cloudState.firestoreApi;
+                const snap = await getDoc(doc(cloudState.db, 'users', uid, 'settings', 'privacy'));
+                if (snap.exists()) {
+                    cloudState.sharingEnabled = snap.data().sharingEnabled !== false;
+                }
+            } catch (err) {
+                console.warn('Kon privacy-instelling niet laden (standaard: delen aan):', err);
+            }
+        }
+
+        // Schrijft of verwijdert de publieke kopie, afhankelijk van de privacy-schakelaar
+        async function syncSharedCopy(displayName, deleteWhenDisabled) {
+            const { doc, setDoc, deleteDoc } = cloudState.firestoreApi;
+            const ref = doc(cloudState.db, 'shared_wishlists', cloudState.user.uid);
+            if (cloudState.sharingEnabled) {
+                await setDoc(ref, {
+                    records: state.records,
+                    ownerName: displayName || getUserDisplayName(cloudState.user),
+                    updatedAt: Date.now()
+                });
+            } else if (deleteWhenDisabled) {
+                try {
+                    await deleteDoc(ref);
+                } catch (err) {
+                    console.warn('Kon gedeelde kopie niet verwijderen:', err);
+                }
+            }
+        }
+
+        async function handlePrivacyToggle(e) {
+            const checkbox = e.target;
+            if (!cloudState.user || !cloudState.db || !cloudState.firestoreApi) {
+                checkbox.checked = cloudState.sharingEnabled;
+                return;
+            }
+            const wanted = checkbox.checked;
+            const previous = cloudState.sharingEnabled;
+            try {
+                const { doc, setDoc } = cloudState.firestoreApi;
+                await setDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'settings', 'privacy'), {
+                    sharingEnabled: wanted
+                });
+                cloudState.sharingEnabled = wanted;
+                await syncSharedCopy(getUserDisplayName(cloudState.user), true);
+                showToast(wanted
+                    ? 'Je platenbak is weer deelbaar en volgbaar.'
+                    : 'Delen uitgezet: je deellink werkt niet meer.', 'info');
+            } catch (err) {
+                console.error('Privacy-instelling opslaan mislukt:', err);
+                cloudState.sharingEnabled = previous;
+                checkbox.checked = previous;
+                showToast('Instelling opslaan mislukt. Controleer de Firestore-regels.', 'error');
+            }
+        }
+
+        function buildSnapshot(records) {
+            const seen = new Set();
+            const out = [];
+            (Array.isArray(records) ? records : []).forEach(r => {
+                if (!r || !r.artist || !r.album) return;
+                const k = recordIdentityKey(r);
+                if (seen.has(k)) return;
+                seen.add(k);
+                out.push({
+                    k,
+                    a: String(r.artist).slice(0, 120),
+                    b: String(r.album).slice(0, 120),
+                    p: r.purchased ? 1 : 0
+                });
+            });
+            return out;
+        }
+
+        function computeFollowDiff(snapshot, records) {
+            const oldMap = new Map((Array.isArray(snapshot) ? snapshot : []).map(e => [e.k, e]));
+            const curMap = new Map();
+            (Array.isArray(records) ? records : []).forEach(r => {
+                if (!r || !r.artist || !r.album) return;
+                const k = recordIdentityKey(r);
+                if (!curMap.has(k)) curMap.set(k, r);
+            });
+            const diff = { added: [], removed: [], nowPurchased: [], backToWanted: [] };
+            curMap.forEach((r, k) => {
+                const old = oldMap.get(k);
+                if (!old) {
+                    diff.added.push(r);
+                } else {
+                    const p = r.purchased ? 1 : 0;
+                    if (p && !old.p) diff.nowPurchased.push(r);
+                    else if (!p && old.p) diff.backToWanted.push(r);
+                }
+            });
+            oldMap.forEach((old, k) => {
+                if (!curMap.has(k)) diff.removed.push(old);
+            });
+            return diff;
+        }
+
+        function diffTotal(diff) {
+            return diff.added.length + diff.removed.length + diff.nowPurchased.length + diff.backToWanted.length;
+        }
+
+        function followDiffSummary(diff) {
+            const parts = [];
+            if (diff.added.length) parts.push(`${diff.added.length} nieuw`);
+            if (diff.nowPurchased.length) parts.push(`${diff.nowPurchased.length} gekocht`);
+            if (diff.backToWanted.length) parts.push(`${diff.backToWanted.length} weer gezocht`);
+            if (diff.removed.length) parts.push(`${diff.removed.length} verwijderd`);
+            return parts.join(' • ');
+        }
+
+        async function refreshSharedFollowState() {
+            cloudState.following = false;
+            const uid = cloudState.sharedViewUid;
+            if (!cloudState.user || !isValidUid(uid) || cloudState.user.uid === uid) return;
+            try {
+                const { doc, getDoc } = cloudState.firestoreApi;
+                const snap = await getDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'following', uid));
+                cloudState.following = snap.exists();
+            } catch (err) {
+                console.warn('Kon volgstatus niet ophalen:', err);
+            }
+        }
+
+        function updateFollowBar() {
+            const bar = document.getElementById('follow-bar');
+            const text = document.getElementById('follow-bar-text');
+            const btn = document.getElementById('follow-bar-btn');
+            const unfollowBtn = document.getElementById('unfollow-bar-btn');
+            if (!bar) return;
+
+            const uid = cloudState.sharedViewUid;
+            if (!uid || !cloudState.sharedLoaded || !isValidUid(uid) || (cloudState.user && cloudState.user.uid === uid)) {
+                bar.classList.add('hidden');
+                return;
+            }
+
+            bar.classList.remove('hidden');
+            text.textContent = `Je bekijkt de platenbak van ${cloudState.sharedOwnerName || 'een vriend'} (alleen lezen).`;
+
+            if (!cloudState.user) {
+                btn.textContent = 'Log in om te volgen';
+                btn.disabled = false;
+                btn.className = 'px-3.5 py-1.5 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer';
+                unfollowBtn.classList.add('hidden');
+            } else if (cloudState.following) {
+                btn.textContent = '✓ Je volgt deze bak';
+                btn.disabled = true;
+                btn.className = 'px-3.5 py-1.5 rounded-xl bg-olive/20 text-olive border border-olive/30 font-semibold text-xs cursor-default';
+                unfollowBtn.classList.remove('hidden');
+            } else {
+                btn.textContent = '+ Volg deze bak';
+                btn.disabled = false;
+                btn.className = 'px-3.5 py-1.5 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer';
+                unfollowBtn.classList.add('hidden');
+            }
+        }
+
+        async function followUser(targetUid) {
+            if (!cloudState.user || !cloudState.db || !cloudState.firestoreApi) {
+                showToast('Log eerst in om een platenbak te volgen.', 'info');
+                return false;
+            }
+            if (!isValidUid(targetUid)) {
+                showToast('Dit lijkt geen geldige deellink.', 'error');
+                return false;
+            }
+            if (targetUid === cloudState.user.uid) {
+                showToast('Je kunt je eigen platenbak niet volgen.', 'info');
+                return false;
+            }
+            try {
+                const { doc, getDoc, setDoc } = cloudState.firestoreApi;
+                const sharedSnap = await getDoc(doc(cloudState.db, 'shared_wishlists', targetUid));
+                if (!sharedSnap.exists()) {
+                    showToast('Deze platenbak bestaat niet of wordt niet (meer) gedeeld.', 'error');
+                    return false;
+                }
+                const data = sharedSnap.data();
+                const name = String(data.ownerName || 'Vriend').slice(0, 60);
+                await setDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'following', targetUid), {
+                    name,
+                    snapshot: buildSnapshot(data.records),
+                    seenUpdatedAt: Number(data.updatedAt) || 0,
+                    followedAt: Date.now()
+                });
+                if (cloudState.sharedViewUid === targetUid) cloudState.following = true;
+                showToast(`Je volgt nu de platenbak van ${name}.`);
+                return true;
+            } catch (err) {
+                console.error('Volgen mislukt:', err);
+                showToast('Volgen mislukt. Controleer de Firestore-regels voor "following".', 'error');
+                return false;
+            }
+        }
+
+        async function unfollowUser(targetUid, skipConfirm = false) {
+            if (!cloudState.user || !cloudState.db || !isValidUid(targetUid)) return false;
+            const known = cloudState.followUpdates[targetUid];
+            const name = (known && known.name) || cloudState.sharedOwnerName || 'deze bak';
+            if (!skipConfirm && !confirm(`Wil je de platenbak van ${name} niet meer volgen?`)) return false;
+            try {
+                const { doc, deleteDoc } = cloudState.firestoreApi;
+                await deleteDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'following', targetUid));
+                delete cloudState.followUpdates[targetUid];
+                if (cloudState.sharedViewUid === targetUid) cloudState.following = false;
+                renderFollowUpdates();
+                updateFollowBar();
+                showToast('Je volgt deze platenbak niet meer.', 'info');
+                return true;
+            } catch (err) {
+                console.error('Ontvolgen mislukt:', err);
+                showToast('Ontvolgen mislukt.', 'error');
+                return false;
+            }
+        }
+
+        async function checkFollowedUpdates() {
+            if (!cloudState.user || !cloudState.db || !cloudState.firestoreApi || cloudState.sharedViewUid) return;
+            const { collection, getDocs, doc, getDoc, setDoc } = cloudState.firestoreApi;
+            const myUid = cloudState.user.uid;
+            let followSnap;
+            try {
+                followSnap = await getDocs(collection(cloudState.db, 'users', myUid, 'following'));
+            } catch (err) {
+                console.warn('Kon gevolgde bakken niet ophalen:', err);
+                return;
+            }
+
+            const results = {};
+            await Promise.all(followSnap.docs.map(async (followDoc) => {
+                const friendUid = followDoc.id;
+                const f = followDoc.data() || {};
+                try {
+                    const sharedSnap = await getDoc(doc(cloudState.db, 'shared_wishlists', friendUid));
+                    if (!sharedSnap.exists()) return; // niet (meer) gedeeld: stil negeren
+                    const data = sharedSnap.data();
+                    const updatedAt = Number(data.updatedAt) || 0;
+                    if (updatedAt <= (Number(f.seenUpdatedAt) || 0)) return;
+
+                    const records = Array.isArray(data.records) ? data.records : [];
+                    const diff = computeFollowDiff(f.snapshot, records);
+                    const name = String(data.ownerName || f.name || 'Vriend').slice(0, 60);
+
+                    if (diffTotal(diff) === 0) {
+                        await setDoc(doc(cloudState.db, 'users', myUid, 'following', friendUid), {
+                            name,
+                            seenUpdatedAt: updatedAt
+                        }, { merge: true });
+                        return;
+                    }
+                    results[friendUid] = { uid: friendUid, name, diff, records, updatedAt };
+                } catch (err) {
+                    console.warn('Kon gevolgde bak niet controleren:', friendUid, err);
+                }
+            }));
+
+            cloudState.followUpdates = results;
+            renderFollowUpdates();
+        }
+
+        function renderFollowUpdates() {
+            const box = document.getElementById('follow-updates');
+            if (!box) return;
+            const items = Object.values(cloudState.followUpdates || {});
+            if (items.length === 0) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            box.classList.remove('hidden');
+            box.innerHTML = items.map(item => `
+                <div class="p-3 sm:p-3.5 rounded-2xl bg-mustard/20 border border-mustard/70 flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="min-w-0 flex items-start gap-2.5">
+                        <span class="w-2.5 h-2.5 mt-1.5 rounded-full bg-burnt shrink-0"></span>
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-ink">${escapeHtml(item.name)} heeft wijzigingen in de platenbak</p>
+                            <p class="text-xs font-mono text-walnut/85 mt-0.5">${escapeHtml(followDiffSummary(item.diff))}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" data-follow-view="${escapeHtml(item.uid)}" class="px-3 py-1.5 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer">Bekijk wijzigingen</button>
+                        <button type="button" data-follow-seen="${escapeHtml(item.uid)}" class="px-3 py-1.5 rounded-xl border border-walnut/30 text-walnut font-semibold text-xs hover:bg-walnut/10 transition cursor-pointer">Gezien</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function markFollowSeen(uid, silent = false) {
+            const item = cloudState.followUpdates[uid];
+            if (!item || !cloudState.user) return;
+            try {
+                const { doc, setDoc } = cloudState.firestoreApi;
+                await setDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'following', uid), {
+                    name: item.name,
+                    snapshot: buildSnapshot(item.records),
+                    seenUpdatedAt: item.updatedAt
+                }, { merge: true });
+                delete cloudState.followUpdates[uid];
+                renderFollowUpdates();
+                if (cloudState.activeFollowUid === uid) closeFollowModal();
+                if (!silent) showToast('Gemarkeerd als gezien.');
+            } catch (err) {
+                console.error('Markeren als gezien mislukt:', err);
+                showToast('Opslaan mislukt. Probeer het opnieuw.', 'error');
+            }
+        }
+
+        function closeFollowModal() {
+            cloudState.activeFollowUid = '';
+            document.getElementById('follow-modal').classList.add('hidden');
+        }
+
+        function openFollowModal(uid) {
+            const item = cloudState.followUpdates[uid];
+            if (!item) return;
+            cloudState.activeFollowUid = uid;
+
+            document.getElementById('follow-modal-title').textContent = `Wijzigingen van ${item.name}`;
+            const body = document.getElementById('follow-modal-body');
+            const ownKeys = new Set(state.records.map(recordIdentityKey));
+            const diff = item.diff;
+
+            const recordRow = (r, withAdd) => {
+                const key = recordIdentityKey(r);
+                const inOwn = ownKeys.has(key);
+                const year = r.releaseYear || extractYear(r.releaseDate);
+                return `
+                    <div class="flex items-center gap-3 p-2.5 bg-cardboard/60 border border-walnut/15 rounded-2xl">
+                        <div class="w-12 h-12 rounded-lg overflow-hidden bg-vinyl shrink-0">
+                            <img src="${escapeHtml(r.artwork || FALLBACK_COVER)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_COVER}'" class="w-full h-full object-cover">
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs sm:text-sm font-bold text-ink truncate">${escapeHtml(r.artist)}</p>
+                            <p class="font-serif text-sm text-walnut truncate">${escapeHtml(r.album)}${year ? ` <span class="font-mono text-[11px] text-walnut/70">(${escapeHtml(year)})</span>` : ''}</p>
+                        </div>
+                        ${withAdd ? `
+                            <button type="button" ${inOwn ? 'disabled' : ''} data-follow-add="${escapeHtml(key)}"
+                                class="px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${
+                                    inOwn ? 'bg-olive/20 text-olive border border-olive/30 cursor-default' : 'bg-burnt hover:bg-[#c24d2b] text-paper cursor-pointer'
+                                }">${inOwn ? '✓ In jouw bak' : '+ Zet in mijn bak'}</button>
+                        ` : ''}
+                    </div>
+                `;
+            };
+
+            const section = (title, html) => html ? `
+                <div class="mb-5">
+                    <h4 class="font-mono text-xs font-bold uppercase tracking-wider text-walnut mb-2">${title}</h4>
+                    <div class="space-y-2">${html}</div>
+                </div>
+            ` : '';
+
+            const removedHtml = diff.removed.map(e => `
+                <div class="px-3 py-2 bg-cardboard/40 border border-walnut/10 rounded-xl text-xs">
+                    <span class="font-bold text-ink">${escapeHtml(e.a)}</span> — <span class="text-walnut">${escapeHtml(e.b)}</span>
+                </div>
+            `).join('');
+
+            body.innerHTML = `
+                ${section(`Nieuw toegevoegd (${diff.added.length})`, diff.added.map(r => recordRow(r, true)).join(''))}
+                ${section(`Nu gekocht (${diff.nowPurchased.length})`, diff.nowPurchased.map(r => recordRow(r, false)).join(''))}
+                ${section(`Weer op gezocht gezet (${diff.backToWanted.length})`, diff.backToWanted.map(r => recordRow(r, false)).join(''))}
+                ${section(`Verwijderd (${diff.removed.length})`, removedHtml)}
+
+                <div class="pt-4 mt-2 border-t border-walnut/15 flex flex-wrap items-center gap-2">
+                    <button type="button" data-follow-modal-seen class="px-4 py-2 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-bold text-sm transition shadow-sm cursor-pointer">Markeer als gezien</button>
+                    <a href="${escapeHtml(window.location.pathname)}?deel=${encodeURIComponent(uid)}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl border border-walnut/30 text-walnut font-semibold text-xs hover:bg-walnut/10 transition">Bekijk hele bak</a>
+                    <button type="button" data-follow-modal-unfollow class="ml-auto px-3 py-2 rounded-xl text-xs font-semibold text-walnut hover:text-burnt hover:bg-burnt/10 transition cursor-pointer">Stop met volgen</button>
+                </div>
+            `;
+            document.getElementById('follow-modal').classList.remove('hidden');
+        }
+
+        function addFollowedRecordToOwn(uid, key, btn) {
+            const item = cloudState.followUpdates[uid];
+            if (!item) return;
+            const source = item.diff.added.find(r => recordIdentityKey(r) === key);
+            if (!source) return;
+            if (state.records.some(r => recordIdentityKey(r) === key)) {
+                showToast('Deze LP staat al in je platenbak.', 'info');
+                return;
+            }
+            const normalized = normalizeImportedRecord(source);
+            if (!normalized) return;
+            const newRecord = {
+                ...normalized,
+                id: 'lp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                purchased: false,
+                addedAt: Date.now()
+            };
+            state.records.unshift(newRecord);
+            saveRecords();
+            render();
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '✓ In jouw bak';
+                btn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 bg-olive/20 text-olive border border-olive/30 cursor-default';
+            }
+            showToast(`"${newRecord.album}" toegevoegd aan je platenbak!`);
+        }
+
+        function bindFollowEvents() {
+            const updatesBox = document.getElementById('follow-updates');
+            updatesBox.addEventListener('click', (e) => {
+                const viewBtn = e.target.closest('[data-follow-view]');
+                if (viewBtn) {
+                    openFollowModal(viewBtn.getAttribute('data-follow-view'));
+                    return;
+                }
+                const seenBtn = e.target.closest('[data-follow-seen]');
+                if (seenBtn) {
+                    markFollowSeen(seenBtn.getAttribute('data-follow-seen'));
+                }
+            });
+
+            const modal = document.getElementById('follow-modal');
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeFollowModal();
+                    return;
+                }
+                const addBtn = e.target.closest('[data-follow-add]');
+                if (addBtn && !addBtn.disabled) {
+                    addFollowedRecordToOwn(cloudState.activeFollowUid, addBtn.getAttribute('data-follow-add'), addBtn);
+                    return;
+                }
+                if (e.target.closest('[data-follow-modal-seen]')) {
+                    markFollowSeen(cloudState.activeFollowUid);
+                    return;
+                }
+                if (e.target.closest('[data-follow-modal-unfollow]')) {
+                    const uid = cloudState.activeFollowUid;
+                    unfollowUser(uid).then(ok => { if (ok) closeFollowModal(); });
+                }
+            });
+            document.getElementById('close-follow-modal').addEventListener('click', closeFollowModal);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeFollowModal();
+            });
+
+            document.getElementById('privacy-share-toggle').addEventListener('change', handlePrivacyToggle);
+
+            document.getElementById('follow-link-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const input = document.getElementById('follow-link-input');
+                const uid = extractUidFromShareInput(input.value);
+                if (!isValidUid(uid)) {
+                    showToast('Plak een geldige deellink van een platenbak.', 'error');
+                    return;
+                }
+                const ok = await followUser(uid);
+                if (ok) input.value = '';
+            });
+
+            document.getElementById('follow-bar-btn').addEventListener('click', async () => {
+                const uid = cloudState.sharedViewUid;
+                if (!cloudState.user) {
+                    window.location.href = `${window.location.origin}${window.location.pathname}?volg=${encodeURIComponent(uid)}`;
+                    return;
+                }
+                if (cloudState.following) return;
+                await followUser(uid);
+                updateFollowBar();
+            });
+            document.getElementById('unfollow-bar-btn').addEventListener('click', async () => {
+                await unfollowUser(cloudState.sharedViewUid);
+            });
+        }
+
         function copyShareLink() {
             if (!cloudState.user) {
                 showToast('Log eerst in om een live deellink te maken.', 'info');
+                return;
+            }
+            if (!cloudState.sharingEnabled) {
+                showToast('Zet eerst "Mijn platenbak is deelbaar en volgbaar" aan bij Privacy.', 'info');
                 return;
             }
             const shareUrl = `${window.location.origin}${window.location.pathname}?deel=${encodeURIComponent(cloudState.user.uid)}`;
@@ -1427,6 +2004,9 @@
                 await cloudState.authApi.signOut(cloudState.auth);
                 state.records = [];
                 cloudState.localBackupRecords = [];
+                cloudState.followUpdates = {};
+                cloudState.sharingEnabled = true;
+                renderFollowUpdates();
                 try {
                     localStorage.removeItem(STORAGE_KEY);
                     localStorage.removeItem('de_platenbak_vinyl_wishlist_v1');
