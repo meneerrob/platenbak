@@ -395,16 +395,17 @@
                     </select>
                 </div>
 
-            <!-- Compacte Sortering -->
-            <div class="mt-3 pt-3 border-t border-walnut/15 flex items-center justify-end gap-2">
-                <label for="sort-select" class="text-xs font-mono text-walnut/80 uppercase">Sorteer:</label>
-                <select id="sort-select" class="bg-paper border border-walnut/25 rounded-lg px-2.5 py-1 text-base sm:text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mustard cursor-pointer">
-                    <option value="newest">Nieuw toegevoegd</option>
-                    <option value="artist">Artiest (A–Z)</option>
-                    <option value="album">Albumtitel (A–Z)</option>
-                    <option value="year_desc">Releasejaar (Nieuw–Oud)</option>
-                    <option value="year_asc">Releasejaar (Oud–Nieuw)</option>
-                </select>
+                <!-- Compacte Sortering -->
+                <div class="flex items-center justify-end gap-2">
+                    <label for="sort-select" class="text-xs font-mono text-walnut/80 uppercase">Sorteer:</label>
+                    <select id="sort-select" class="bg-paper border border-walnut/25 rounded-lg px-2.5 py-1 text-base sm:text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mustard cursor-pointer">
+                        <option value="newest">Nieuw toegevoegd</option>
+                        <option value="artist">Artiest (A–Z)</option>
+                        <option value="album">Albumtitel (A–Z)</option>
+                        <option value="year_desc">Releasejaar (Nieuw–Oud)</option>
+                        <option value="year_asc">Releasejaar (Oud–Nieuw)</option>
+                    </select>
+                </div>
             </div>
         </section>
 
@@ -747,6 +748,7 @@
             statusFilter: 'all',
             localQuery: '',
             sortBy: 'newest',
+            genreFilter: 'ALL',
             viewMode: localStorage.getItem(VIEW_MODE_KEY) || 'grid',
             playingRecordId: null,
             playingTrackIndex: null,
@@ -1170,9 +1172,12 @@
                                 });
                             } else if (cloudState.justRegistered) {
                                 cloudState.justRegistered = false;
+                                // Bewaar lokale platen zodat de merge-prompt ze kan aanbieden
+                                const keepLocal = cloudState.localBackupRecords.slice();
                                 cloudState.isApplyingRemote = true;
                                 state.records = [];
                                 saveLocalRecordsOnly();
+                                cloudState.localBackupRecords = keepLocal;
                                 cloudState.isApplyingRemote = false;
                                 render();
                                 await setDoc(userDocRef, {
@@ -1319,8 +1324,6 @@
                 const { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } = cloudState.authApi;
                 if (cloudState.authMode === 'register') {
                     cloudState.justRegistered = true;
-                    state.records = [];
-                    saveLocalRecordsOnly();
                     const cred = await createUserWithEmailAndPassword(cloudState.auth, email, password);
                     if (username && cred.user) {
                         await updateProfile(cred.user, { displayName: username });
@@ -2175,22 +2178,118 @@
             showToast('Wishlist geëxporteerd als JSON-bestand.');
         }
 
+        function normalizeImportedRecord(item) {
+            if (!item || typeof item !== 'object') return null;
+            const artist = String(item.artist || '').trim();
+            const album = String(item.album || '').trim();
+            if (!artist || !album) return null;
+
+            const tracks = (Array.isArray(item.tracks) ? item.tracks : [])
+                .filter(t => t && t.title)
+                .map(t => ({
+                    title: String(t.title),
+                    duration: String(t.duration || ''),
+                    durationMs: Number(t.durationMs) || 0,
+                    previewUrl: typeof t.previewUrl === 'string' ? t.previewUrl : ''
+                }));
+
+            // Id's worden altijd opnieuw veilig gegenereerd als ze vreemde tekens bevatten
+            const rawId = String(item.id || '');
+            const id = /^[A-Za-z0-9_-]{1,64}$/.test(rawId)
+                ? rawId
+                : 'imp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 8);
+
+            return {
+                id,
+                collectionId: item.collectionId != null ? String(item.collectionId) : '',
+                artist,
+                album,
+                artwork: typeof item.artwork === 'string' && item.artwork ? item.artwork : FALLBACK_COVER,
+                releaseDate: String(item.releaseDate || ''),
+                releaseYear: String(item.releaseYear || extractYear(item.releaseDate) || ''),
+                genre: String(item.genre || ''),
+                copyright: String(item.copyright || ''),
+                totalDurationMs: Number(item.totalDurationMs) || 0,
+                explicit: Boolean(item.explicit),
+                tracks,
+                purchased: Boolean(item.purchased),
+                addedAt: Number(item.addedAt) || Date.now()
+            };
+        }
+
+        function recordIdentityKey(rec) {
+            if (rec.collectionId) return 'c|' + rec.collectionId;
+            return 'm|' + (rec.artist || '').toLowerCase().trim() + '|' + (rec.album || '').toLowerCase().trim();
+        }
+
         function importWishlist(file) {
+            if (cloudState.sharedViewUid) {
+                showToast('Importeren kan niet in een gedeelde, alleen-lezen weergave.', 'info');
+                return;
+            }
             const reader = new FileReader();
             reader.onload = (e) => {
+                let validItems;
                 try {
                     const imported = JSON.parse(e.target.result);
                     if (!Array.isArray(imported)) throw new Error('Ongeldig formaat');
-                    const validItems = imported.filter(item => item && item.artist && item.album);
+                    validItems = imported.map(normalizeImportedRecord).filter(Boolean);
                     if (validItems.length === 0) throw new Error('Geen geldige platen in bestand');
+                } catch (err) {
+                    showToast('Kon bestand niet importeren. Controleer of het een geldig JSON-bestand is.', 'error');
+                    return;
+                }
 
+                const existingKeys = new Set(state.records.map(recordIdentityKey));
+                const newItems = validItems.filter(r => !existingKeys.has(recordIdentityKey(r)));
+                const hasExisting = state.records.length > 0;
+
+                if (!hasExisting) {
                     state.records = validItems;
                     saveRecords();
                     render();
-                    showToast(`${validItems.length} platen succesvol geïmporteerd!`);
-                } catch (err) {
-                    showToast('Kon bestand niet importeren. Controleer of het een geldig JSON-bestand is.', 'error');
+                    showToast(`${validItems.length} platen geïmporteerd!`);
+                    return;
                 }
+
+                const mergeOk = confirm(
+                    `Het bestand bevat ${validItems.length} platen, waarvan ${newItems.length} nieuw.\n\n` +
+                    `OK = nieuwe platen toevoegen aan je huidige bak (${state.records.length}).\n` +
+                    `Annuleren = kies zelf of je alles wilt vervangen.`
+                );
+
+                if (mergeOk) {
+                    if (newItems.length === 0) {
+                        showToast('Alle platen uit het bestand staan al in je bak.', 'info');
+                        return;
+                    }
+                    state.records = [...newItems, ...state.records];
+                    saveRecords();
+                    render();
+                    showToast(`${newItems.length} nieuwe platen toegevoegd!`);
+                    return;
+                }
+
+                const replaceOk = confirm(
+                    `Weet je zeker dat je je hele bak (${state.records.length} platen) wilt vervangen door de ${validItems.length} platen uit het bestand?\n\n` +
+                    `Dit wordt ook in de cloud en je deellink overschreven.`
+                );
+                if (!replaceOk) {
+                    showToast('Import geannuleerd.', 'info');
+                    return;
+                }
+                const previous = state.records.slice();
+                state.records = validItems;
+                saveRecords();
+                render();
+                showToast(`Bak vervangen door ${validItems.length} platen.`, 'info', {
+                    undoCallback: () => {
+                        state.records = previous;
+                        saveRecords();
+                        render();
+                        showToast('Vorige bak hersteld.');
+                    }
+                });
             };
             reader.readAsText(file);
         }
@@ -2204,13 +2303,14 @@
             const filtered = state.records.filter(rec => {
                 if (state.statusFilter === 'wanted' && rec.purchased) return false;
                 if (state.statusFilter === 'purchased' && !rec.purchased) return false;
+                if (state.genreFilter !== 'ALL' && ((rec.genre || 'Overig').trim() || 'Overig') !== state.genreFilter) return false;
 
                 if (q) {
                     const inArtist = (rec.artist || '').toLowerCase().includes(q);
                     const inAlbum = (rec.album || '').toLowerCase().includes(q);
                     const inGenre = (rec.genre || '').toLowerCase().includes(q);
-                    const inYear = (rec.releaseYear || extractYear(rec.releaseDate) || '').includes(q);
-                    const inTracks = Array.isArray(rec.tracks) && rec.tracks.some(t => t.title.toLowerCase().includes(q));
+                    const inYear = String(rec.releaseYear || extractYear(rec.releaseDate) || '').includes(q);
+                    const inTracks = Array.isArray(rec.tracks) && rec.tracks.some(t => String((t && t.title) || '').toLowerCase().includes(q));
                     if (!inArtist && !inAlbum && !inGenre && !inYear && !inTracks) return false;
                 }
 
@@ -2264,6 +2364,8 @@
                     ? 'p-1.5 rounded-lg bg-walnut text-paper transition cursor-pointer'
                     : 'p-1.5 rounded-lg text-walnut hover:bg-walnut/10 transition cursor-pointer';
             }
+
+            renderGenreDropdown();
 
             const grid = document.getElementById('vinyl-grid');
             const emptyState = document.getElementById('empty-state');
@@ -2646,6 +2748,11 @@
                 render();
             });
 
+            document.getElementById('genre-select').addEventListener('change', (e) => {
+                state.genreFilter = e.target.value;
+                render();
+            });
+
             document.getElementById('sort-select').addEventListener('change', (e) => {
                 state.sortBy = e.target.value;
                 render();
@@ -2653,6 +2760,7 @@
 
             document.getElementById('reset-filters-btn').addEventListener('click', () => {
                 state.statusFilter = 'all';
+                state.genreFilter = 'ALL';
                 state.localQuery = '';
                 localInput.value = '';
                 clearLocalBtn.classList.add('hidden');
