@@ -2542,7 +2542,7 @@
                     const sourceBadge = item.source === 'musicbrainz' ? 'MusicBrainz' : 'iTunes';
 
                     return `
-                        <div onclick="previewSearchResult(${idx})" onkeydown="handleCardKeydown(event, () => previewSearchResult(${idx}))" role="button" tabindex="0" title="Klik om albumdetails &amp; tracklist te bekijken" class="flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0 focus:outline-none focus:ring-2 focus:ring-burnt">
+                        <div onclick="previewSearchResult(${idx})" onkeydown="handleCardKeydown(event, () => previewSearchResult(${idx}))" role="button" tabindex="0" title="Klik om albumdetails &amp; tracklist te bekijken" class="w-full flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0 focus:outline-none focus:ring-2 focus:ring-burnt">
                             <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
                                 <img 
                                     src="${safeArt}" 
@@ -2554,11 +2554,7 @@
                                     <span class="absolute bottom-1 right-1 bg-vinyl/90 text-paper font-mono text-[9px] font-bold px-1 rounded">E</span>
                                 ` : ''}
                             </div>
-                    <div class="flex items-center gap-3 p-2.5 bg-cardboard/60 border border-walnut/15 rounded-2xl">
-                        <div class="w-12 h-12 rounded-lg overflow-hidden bg-vinyl shrink-0">
-                            <img src="${safeArt}" alt="" onerror="this.onerror=null;this.src=FALLBACK_COVER" class="w-full h-full object-cover">
-                        </div>
-                        <div class="flex-1 min-w-0">
+                            <div class="flex-1 min-w-0">
                                 <p class="text-xs sm:text-sm font-bold text-walnut truncate">${safeArtist}</p>
                                 <h4 class="font-serif font-normal text-ink text-sm sm:text-base leading-snug break-words mt-0.5 hover:text-burnt transition">${safeAlbum}</h4>
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono text-walnut/85">
@@ -3489,7 +3485,7 @@
                                     href="${vintedUrl}"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#09B1BA] hover:bg-[#07979E] active:scale-[0.99] transition shadow-xs text-center block"
+                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#007782] hover:bg-[#005F68] active:scale-[0.99] transition shadow-xs text-center block"
                                 >
                                     ${vintedLabel}
                                 </a>
