@@ -2542,8 +2542,8 @@
                     const sourceBadge = item.source === 'musicbrainz' ? 'MusicBrainz' : 'iTunes';
 
                     return `
-                        <div class="flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0">
-                            <div onclick="previewSearchResult(${idx})" title="Klik om albumdetails & tracklist te bekijken" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10 cursor-pointer">
+                        <div onclick="previewSearchResult(${idx})" onkeydown="handleCardKeydown(event, () => previewSearchResult(${idx}))" role="button" tabindex="0" title="Klik om albumdetails & tracklist te bekijken" class="flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0 focus:outline-none focus:ring-2 focus:ring-burnt">
+                            <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
                                 <img 
                                     src="${safeArt}" 
                                     alt="${safeAlbum}" 
@@ -2554,7 +2554,7 @@
                                     <span class="absolute bottom-1 right-1 bg-vinyl/90 text-paper font-mono text-[9px] font-bold px-1 rounded">E</span>
                                 ` : ''}
                             </div>
-                            <div onclick="previewSearchResult(${idx})" title="Klik om albumdetails & tracklist te bekijken" class="flex-1 min-w-0 cursor-pointer">
+                            <div class="flex-1 min-w-0">
                                 <p class="text-xs sm:text-sm font-bold text-walnut truncate">${safeArtist}</p>
                                 <h4 class="font-serif font-normal text-ink text-sm sm:text-base leading-snug break-words mt-0.5 hover:text-burnt transition">${safeAlbum}</h4>
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono text-walnut/85">
@@ -2566,7 +2566,7 @@
                             </div>
                             <button 
                                 type="button"
-                                onclick="addAlbumFromSearchIndex(${idx}, this)"
+                                onclick="event.stopPropagation(); addAlbumFromSearchIndex(${idx}, this)"
                                 ${alreadyInList ? 'disabled' : ''}
                                 class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
                                     alreadyInList
@@ -3129,11 +3129,21 @@
         // =====================================================================
         // RENDERING VAN FILTERING, HOEZEN-GRID & DETAIL MODAL
         // =====================================================================
+        function isWantedRecord(rec) {
+            return Boolean(rec && !rec.purchased && !rec.borrowed);
+        }
+
+        function parseReleaseYearNum(rec) {
+            const raw = rec ? (rec.releaseYear || extractYear(rec.releaseDate) || '') : '';
+            const num = parseInt(String(raw).trim(), 10);
+            return Number.isFinite(num) && num > 0 ? num : null;
+        }
+
         function getFilteredAndSortedRecords() {
             const q = state.localQuery.trim().toLowerCase();
 
             const filtered = state.records.filter(rec => {
-                if (state.statusFilter === 'wanted' && rec.purchased) return false;
+                if (state.statusFilter === 'wanted' && !isWantedRecord(rec)) return false;
                 if (state.statusFilter === 'purchased' && !rec.purchased) return false;
                 if (state.statusFilter === 'borrowed' && !rec.borrowed) return false;
 
@@ -3160,14 +3170,22 @@
                     return a.album.localeCompare(b.album, 'nl');
                 }
                 if (state.sortBy === 'year_desc') {
-                    const yA = parseInt(a.releaseYear || extractYear(a.releaseDate) || '0', 10);
-                    const yB = parseInt(b.releaseYear || extractYear(b.releaseDate) || '0', 10);
-                    return yB - yA;
+                    const yA = parseReleaseYearNum(a);
+                    const yB = parseReleaseYearNum(b);
+                    if (yA === null && yB === null) return (b.addedAt || 0) - (a.addedAt || 0);
+                    if (yA === null) return 1;
+                    if (yB === null) return -1;
+                    if (yB !== yA) return yB - yA;
+                    return (b.addedAt || 0) - (a.addedAt || 0);
                 }
                 if (state.sortBy === 'year_asc') {
-                    const yA = parseInt(a.releaseYear || extractYear(a.releaseDate) || '9999', 10);
-                    const yB = parseInt(b.releaseYear || extractYear(b.releaseDate) || '9999', 10);
-                    return yA - yB;
+                    const yA = parseReleaseYearNum(a);
+                    const yB = parseReleaseYearNum(b);
+                    if (yA === null && yB === null) return (b.addedAt || 0) - (a.addedAt || 0);
+                    if (yA === null) return 1;
+                    if (yB === null) return -1;
+                    if (yA !== yB) return yA - yB;
+                    return (b.addedAt || 0) - (a.addedAt || 0);
                 }
                 return (b.addedAt || 0) - (a.addedAt || 0);
             });
@@ -3183,11 +3201,19 @@
             return { label: 'Gezocht', stampClass: 'wanted-stamp' };
         }
 
+        function handleCardKeydown(event, actionFn) {
+            if (!event) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                if (typeof actionFn === 'function') actionFn();
+            }
+        }
+
         function render() {
             const total = state.records.length;
             const purchasedCount = state.records.filter(r => r.purchased).length;
-            const wantedCount = total - purchasedCount;
             const borrowedCount = state.records.filter(r => Boolean(r.borrowed)).length;
+            const wantedCount = state.records.filter(isWantedRecord).length;
 
             document.getElementById('count-all').textContent = total;
             document.getElementById('count-wanted').textContent = wantedCount;
@@ -3240,7 +3266,7 @@
                     const statusBadge = getRecordStatusBadge(record);
 
                     return `
-                        <article onclick="openDetailModal('${safeId}')" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer">
+                        <article onclick="openDetailModal('${safeId}')" onkeydown="handleCardKeydown(event, () => openDetailModal('${safeId}'))" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt">
                             <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-vinyl shrink-0 shadow-xs">
                                 <img 
                                     src="${safeArtwork}" 
@@ -3289,7 +3315,7 @@
                 if (lpFormat) metaParts.push(escapeHtml(lpFormat));
 
                 return `
-                    <article onclick="openDetailModal('${safeId}')" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer">
+                    <article onclick="openDetailModal('${safeId}')" onkeydown="handleCardKeydown(event, () => openDetailModal('${safeId}'))" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt rounded-xl">
                         <!-- Platenhoes + uitschuivend vinyl -->
                         <div 
                             class="vinyl-card-wrapper relative aspect-square w-full max-w-full overflow-hidden rounded-xl mb-2.5 sm:mb-3 select-none pr-7 sm:pr-9"
