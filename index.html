@@ -2566,7 +2566,7 @@
                             </div>
                             <button 
                                 type="button"
-                                onclick="event.stopPropagation(); addAlbumFromSearchIndex(${idx}, this)"
+                                onclick="event.stopPropagation(); addAlbumFromSearchIndex(${idx}, this, true)"
                                 ${alreadyInList ? 'disabled' : ''}
                                 class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
                                     alreadyInList
@@ -2870,18 +2870,19 @@
             await addAlbumFromSearchIndex(resultIndex, btnElement, true);
         }
 
-        async function addAlbumFromSearchIndex(resultIndex, btnElement, goDirectlyToCrate = false) {
+        async function addAlbumFromSearchIndex(resultIndex, btnElement, goDirectlyToDetail = true) {
             if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
             const item = lastApiSearchResults[resultIndex];
             if (!item) return;
 
             const collectionId = item.collectionId;
-            if (state.records.some(r => String(r.collectionId) === String(collectionId))) {
+            const alreadyExisting = state.records.find(r => String(r.collectionId) === String(collectionId));
+            if (alreadyExisting) {
                 showToast('Deze LP staat al in je platenbak.', 'info');
-                if (goDirectlyToCrate) {
+                if (goDirectlyToDetail) {
                     stopAudioPreview();
-                    document.getElementById('detail-modal').classList.add('hidden');
                     document.getElementById('search-modal').classList.add('hidden');
+                    openDetailModal(alreadyExisting.id);
                 }
                 return;
             }
@@ -2917,11 +2918,11 @@
             await saveRecords();
             render();
 
-            if (goDirectlyToCrate) {
+            if (goDirectlyToDetail) {
                 stopAudioPreview();
-                document.getElementById('detail-modal').classList.add('hidden');
                 document.getElementById('search-modal').classList.add('hidden');
-                showToast(`"${newRecord.album}" toegevoegd aan je platenbak!`);
+                openDetailModal(newRecord.id);
+                showToast(`"${newRecord.album}" toegevoegd — je kunt nu meteen details aanpassen.`);
                 return;
             }
 
@@ -2934,7 +2935,7 @@
         }
 
         // =====================================================================
-        // CRUD ACTIES (GEKOCHT / VERWIJDEREN MET UNDO / EXPORT / IMPORT)
+        // CRUD ACTIES (GEKOCHT / VERWIJDEREN MET BEVESTIGING & UNDO / EXPORT / IMPORT)
         // =====================================================================
         async function togglePurchased(recordId, refreshDetailModal = false) {
             if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
@@ -2962,6 +2963,9 @@
             if (index === -1) return;
 
             const removed = state.records[index];
+            const confirmed = confirm(`Weet u dit zeker? Wil je "${removed.album}" van ${removed.artist} verwijderen uit je platenbak?`);
+            if (!confirmed) return;
+
             lastDeletedBackup = { record: removed, index };
 
             if (state.playingRecordId === recordId) {
