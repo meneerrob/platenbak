@@ -193,13 +193,22 @@
         .purchased-stamp {
             transform: rotate(-7deg);
             border: 2px solid #5C7457;
-            color: #5C7457;
-            background-color: rgba(247, 242, 231, 0.94);
+            color: #465B42;
+            background-color: rgba(247, 242, 231, 0.96);
+            letter-spacing: 0.08em;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.14);
+        }
+
+        .wanted-stamp {
+            transform: rotate(-7deg);
+            border: 2px solid #B83A1A;
+            color: #962B11;
+            background-color: rgba(255, 244, 236, 0.96);
             letter-spacing: 0.08em;
             box-shadow: 0 2px 6px rgba(0,0,0,0.12);
         }
 
-        .wanted-stamp {
+        .borrowed-stamp {
             transform: rotate(-7deg);
             border: 2px solid #C87D28;
             color: #9A5B13;
@@ -3164,6 +3173,16 @@
             });
         }
 
+        function getRecordStatusBadge(record) {
+            if (record && record.purchased) {
+                return { label: 'Gekocht', stampClass: 'purchased-stamp' };
+            }
+            if (record && record.borrowed) {
+                return { label: 'Geleend', stampClass: 'borrowed-stamp' };
+            }
+            return { label: 'Gezocht', stampClass: 'wanted-stamp' };
+        }
+
         function render() {
             const total = state.records.length;
             const purchasedCount = state.records.filter(r => r.purchased).length;
@@ -3218,6 +3237,7 @@
                     const genre = escapeHtml(record.genre || '');
                     const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
                     const lpFormat = estimateLpFormat(record.totalDurationMs, trackCount);
+                    const statusBadge = getRecordStatusBadge(record);
 
                     return `
                         <article onclick="openDetailModal('${safeId}')" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer">
@@ -3242,10 +3262,8 @@
                             </div>
 
                             <div class="shrink-0">
-                                <span class="inline-block px-2.5 py-1 rounded-lg font-mono font-bold text-[10px] sm:text-xs uppercase ${
-                                    record.purchased ? 'purchased-stamp' : 'wanted-stamp'
-                                }">
-                                    ${record.purchased ? 'Gekocht' : 'Gezocht'}
+                                <span class="inline-block px-2.5 py-1 rounded-lg font-mono font-bold text-[10px] sm:text-xs uppercase ${statusBadge.stampClass}">
+                                    ${statusBadge.label}
                                 </span>
                             </div>
                         </article>
@@ -3264,6 +3282,7 @@
                 const genre = escapeHtml(record.genre || '');
                 const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
                 const lpFormat = estimateLpFormat(record.totalDurationMs, trackCount);
+                const statusBadge = getRecordStatusBadge(record);
 
                 const metaParts = [];
                 if (year) metaParts.push(escapeHtml(year));
@@ -3289,9 +3308,9 @@
                                 >
                                 <div class="sleeve-wear absolute inset-0"></div>
 
-                                <!-- Status stempel (Gekocht groen / Gezocht warm oker-oranje) -->
-                                <div class="absolute top-2.5 left-2.5 ${record.purchased ? 'purchased-stamp' : 'wanted-stamp'} px-2 py-0.5 rounded-md font-mono font-bold text-[10px] sm:text-xs uppercase">
-                                    ${record.purchased ? 'Gekocht' : 'Gezocht'}
+                                <!-- Status stempel (Gekocht rood / Geleend oker-oranje / Gezocht groen) -->
+                                <div class="absolute top-2.5 left-2.5 ${statusBadge.stampClass} px-2 py-0.5 rounded-md font-mono font-bold text-[10px] sm:text-xs uppercase">
+                                    ${statusBadge.label}
                                 </div>
 
                                 <!-- Explicit / Parental Advisory stempel rechtsboven -->
