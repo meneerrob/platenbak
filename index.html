@@ -2542,19 +2542,23 @@
                     const sourceBadge = item.source === 'musicbrainz' ? 'MusicBrainz' : 'iTunes';
 
                     return `
-                        <div onclick="previewSearchResult(${idx})" onkeydown="handleCardKeydown(event, () => previewSearchResult(${idx}))" role="button" tabindex="0" title="Klik om albumdetails & tracklist te bekijken" class="flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0 focus:outline-none focus:ring-2 focus:ring-burnt">
+                        <div onclick="previewSearchResult(${idx})" onkeydown="handleCardKeydown(event, () => previewSearchResult(${idx}))" role="button" tabindex="0" title="Klik om albumdetails &amp; tracklist te bekijken" class="flex items-start sm:items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0 focus:outline-none focus:ring-2 focus:ring-burnt">
                             <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
                                 <img 
                                     src="${safeArt}" 
                                     alt="${safeAlbum}" 
-                                    onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                    onerror="this.onerror=null;this.src=FALLBACK_COVER"
                                     class="w-full h-full object-cover"
                                 >
                                 ${isExplicit ? `
                                     <span class="absolute bottom-1 right-1 bg-vinyl/90 text-paper font-mono text-[9px] font-bold px-1 rounded">E</span>
                                 ` : ''}
                             </div>
-                            <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-3 p-2.5 bg-cardboard/60 border border-walnut/15 rounded-2xl">
+                        <div class="w-12 h-12 rounded-lg overflow-hidden bg-vinyl shrink-0">
+                            <img src="${safeArt}" alt="" onerror="this.onerror=null;this.src=FALLBACK_COVER" class="w-full h-full object-cover">
+                        </div>
+                        <div class="flex-1 min-w-0">
                                 <p class="text-xs sm:text-sm font-bold text-walnut truncate">${safeArtist}</p>
                                 <h4 class="font-serif font-normal text-ink text-sm sm:text-base leading-snug break-words mt-0.5 hover:text-burnt transition">${safeAlbum}</h4>
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono text-walnut/85">
@@ -2775,7 +2779,7 @@
                             <img 
                                 src="${safeArtwork}" 
                                 alt="${safeAlbum}" 
-                                onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                onerror="this.onerror=null;this.src=FALLBACK_COVER"
                                 class="w-full h-full object-cover"
                             >
                             <div class="sleeve-wear absolute inset-0"></div>
@@ -3275,7 +3279,7 @@
                                 <img 
                                     src="${safeArtwork}" 
                                     alt="${safeAlbum}"
-                                    onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                    onerror="this.onerror=null;this.src=FALLBACK_COVER"
                                     class="w-full h-full object-cover ${record.purchased ? 'opacity-80 saturate-75' : ''}"
                                 >
                             </div>
@@ -3333,7 +3337,7 @@
                                 <img 
                                     src="${safeArtwork}" 
                                     alt="${safeAlbum} - ${safeArtist}"
-                                    onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                    onerror="this.onerror=null;this.src=FALLBACK_COVER"
                                     class="w-full h-full object-cover ${record.purchased ? 'opacity-85 saturate-75' : ''}"
                                 >
                                 <div class="sleeve-wear absolute inset-0"></div>
@@ -3363,16 +3367,24 @@
                             </h3>
                             <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] sm:text-[11px] font-mono text-walnut/85">
                                 ${metaParts.length > 0 ? `<span class="font-bold text-ink/80">${metaParts.join(' &bull; ')}</span>` : ''}
-                                ${genre ? `
-                                    <span class="text-[9px] sm:text-[10px] uppercase tracking-wider px-1.5 py-0.2 rounded bg-cardboard border border-walnut/20 text-walnut truncate max-w-[110px]">
-                                        ${genre}
-                                    </span>
-                                ` : ''}
+                                ${genre ? `<span class="px-1.5 py-0.2 bg-cardboard rounded border border-walnut/15 truncate max-w-[110px]">${genre}</span>` : ''}
                             </div>
                         </div>
                     </article>
                 `;
             }).join('');
+        }
+
+        function buildVintedVinylUrl(record) {
+            const artist = String(record && record.artist ? record.artist : '').trim();
+            const album = String(record && record.album ? record.album : '').trim();
+            const query = `${artist} ${album}`.trim();
+            const params = new URLSearchParams();
+            params.append('catalog[]', '3041');
+            if (query) {
+                params.set('search_text', query);
+            }
+            return `https://www.vinted.nl/catalog?${params.toString()}`;
         }
 
         function openDetailModal(recordId) {
@@ -3398,6 +3410,10 @@
             const totalDurationStr = formatTotalDuration(record.totalDurationMs, tracks);
             const lpFormat = estimateLpFormat(record.totalDurationMs, tracks.length);
             const hasAnyPreview = tracks.some(t => Boolean(sanitizeAudioUrl(t.previewUrl || '')));
+            const isSharedView = Boolean(cloudState.sharedViewUid);
+            const vintedUrl = escapeHtml(buildVintedVinylUrl(record));
+            const vintedLabel = record.purchased ? 'Verkoop op Vinted' : 'Koop op Vinted';
+            const showVintedBtn = !isSharedView || !record.purchased;
 
             const tracksHtml = tracks.length > 0
                 ? tracks.map((t, idx) => {
@@ -3442,7 +3458,7 @@
                             <img 
                                 src="${safeArtwork}" 
                                 alt="${safeAlbum}" 
-                                onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
+                                onerror="this.onerror=null;this.src=FALLBACK_COVER"
                                 class="w-full h-full object-cover"
                             >
                             <div class="sleeve-wear absolute inset-0"></div>
@@ -3455,7 +3471,7 @@
                         </div>
 
                         <div class="w-full mt-4 flex flex-col gap-2">
-                            ${!cloudState.sharedViewUid ? `
+                            ${!isSharedView ? `
                                 <button 
                                     type="button"
                                     onclick="togglePurchased('${safeId}', true)"
@@ -3467,6 +3483,18 @@
                                 >
                                     ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
                                 </button>
+                            ` : ''}
+                            ${showVintedBtn ? `
+                                <a 
+                                    href="${vintedUrl}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#09B1BA] hover:bg-[#07979E] active:scale-[0.99] transition shadow-xs text-center block"
+                                >
+                                    ${vintedLabel}
+                                </a>
+                            ` : ''}
+                            ${!isSharedView ? `
                                 <button 
                                     type="button"
                                     onclick="openEditRecordModal('${safeId}')"
