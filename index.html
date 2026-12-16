@@ -275,12 +275,12 @@
                 <!-- Account & Instellingen knop -->
                 <button id="open-auth-btn" type="button" class="relative px-3 sm:px-3.5 py-1.5 rounded-xl bg-cardboard hover:bg-mustard/25 border border-walnut/30 text-ink font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0">
                     <span id="auth-status-dot" class="w-2 h-2 rounded-full bg-walnut/40"></span>
-                    <span id="auth-btn-label" class="max-w-[115px] truncate">Inloggen</span>
+                    <span id="auth-btn-label" class="max-w-[130px] truncate">Inloggen</span>
                     <span id="admin-unread-badge" class="hidden px-1.5 py-0.2 rounded-full bg-burnt text-paper font-mono text-[10px] font-bold leading-tight">0</span>
                 </button>
             </div>
 
-            <!-- Zoekbalk om nieuwe platen toe te voegen -->
+            <!-- Zoekbalk om nieuwe platen toe te voegen (verborgen in alleen-lezen modus) -->
             <form id="api-search-form" class="flex-1 max-w-xl w-full flex items-center gap-2">
                 <div class="relative flex-1 min-w-0">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-burnt/15 text-burnt pointer-events-none">
@@ -316,7 +316,7 @@
     </header>
 
     <!-- ===================================================================== -->
-    <!-- MAIN WORKSPACE: STATISTIEKEN, GENRE-DROPDOWN & PLATENBAK              -->
+    <!-- MAIN WORKSPACE: STATISTIEKEN, FILTERS & PLATENBAK                     -->
     <!-- ===================================================================== -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 overflow-x-hidden">
 
@@ -388,7 +388,7 @@
                         </button>
                     </div>
 
-                    <!-- Handmatig toevoegen knop -->
+                    <!-- Handmatig toevoegen knop (verborgen in alleen-lezen modus) -->
                     <button id="open-manual-btn" title="Handmatig een LP toevoegen" class="px-2.5 sm:px-3 py-1.5 bg-paper hover:bg-mustard/20 border border-walnut/30 text-walnut font-semibold text-xs sm:text-sm rounded-xl transition flex items-center gap-1 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
@@ -549,7 +549,7 @@
                         </form>
                     </div>
 
-                    <!-- Beheerders-inbox (alleen zichtbaar voor rbpstevens@gmail.com) -->
+                    <!-- Beheerders-inbox (alleen zichtbaar voor ADMIN_UID) -->
                     <div id="admin-feedback-inbox" class="hidden p-4 rounded-2xl bg-mustard/15 border border-mustard/60 space-y-3">
                         <div class="flex items-center justify-between gap-2">
                             <p class="font-mono text-[11px] uppercase tracking-wider text-ink font-bold">
@@ -607,7 +607,7 @@
                 </div>
 
                 <!-- Back-up & Herstel -->
-                <div class="pt-3 border-t border-walnut/20 space-y-2">
+                <div id="backup-section" class="pt-3 border-t border-walnut/20 space-y-2">
                     <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Lokale Back-up (JSON)</p>
                     <div class="grid grid-cols-2 gap-2">
                         <button type="button" id="export-btn" class="py-2 px-3 rounded-xl bg-cardboard/70 hover:bg-cardboard border border-walnut/25 text-walnut font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
@@ -616,7 +616,7 @@
                             </svg>
                             <span>Download back-up</span>
                         </button>
-                        <label class="py-2 px-3 rounded-xl bg-cardboard/70 hover:bg-cardboard border border-walnut/25 text-walnut font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <label id="import-label" class="py-2 px-3 rounded-xl bg-cardboard/70 hover:bg-cardboard border border-walnut/25 text-walnut font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
                             </svg>
@@ -777,7 +777,8 @@
     <script>
         const STORAGE_KEY = 'de_platenbak_vinyl_wishlist_v2';
         const VIEW_MODE_KEY = 'de_platenbak_view_mode';
-        const ADMIN_EMAIL = 'rbpstevens@gmail.com';
+        const ADMIN_UID = 'uCyGKXboPATU7S3vfnKpEBSfueD3';
+        const MAX_CLOUD_RECORDS = 2000;
 
         const FIREBASE_CONFIG = {
             apiKey: "AIzaSyAfMzDswqHCp66__pWYjNUQn1v7l4KCbVk",
@@ -832,6 +833,36 @@
         const previewAudio = new Audio();
 
         // =====================================================================
+        // VEILIGHEIDSHELPERS (URL & HTML SANITIZATION)
+        // =====================================================================
+        function sanitizeImageUrl(url) {
+            if (typeof url !== 'string') return FALLBACK_COVER;
+            const trimmed = url.trim();
+            if (!trimmed) return FALLBACK_COVER;
+            if (/^https?:\/\//i.test(trimmed) || /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(trimmed)) {
+                return trimmed;
+            }
+            return FALLBACK_COVER;
+        }
+
+        function sanitizeAudioUrl(url) {
+            if (typeof url !== 'string') return '';
+            const trimmed = url.trim();
+            return /^https?:\/\//i.test(trimmed) ? trimmed : '';
+        }
+
+        function applyReadOnlyModeUI() {
+            const isShared = Boolean(cloudState.sharedViewUid);
+            const searchForm = document.getElementById('api-search-form');
+            const manualBtn = document.getElementById('open-manual-btn');
+            const importLabel = document.getElementById('import-label');
+
+            if (searchForm) searchForm.classList.toggle('hidden', isShared);
+            if (manualBtn) manualBtn.classList.toggle('hidden', isShared);
+            if (importLabel) importLabel.classList.toggle('hidden', isShared);
+        }
+
+        // =====================================================================
         // INITIALISATIE & DATA-OPSLAG
         // =====================================================================
         function initApp() {
@@ -844,6 +875,7 @@
                 if (isValidUid(followUid)) cloudState.pendingFollowUid = followUid;
             }
 
+            applyReadOnlyModeUI();
             loadInitialRecords();
             bindEvents();
             bindFollowEvents();
@@ -884,7 +916,7 @@
         }
 
         function isAdminUser(user = cloudState.user) {
-            return Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+            return Boolean(user && user.uid === ADMIN_UID);
         }
 
         function updateAdminFeedbackUI() {
@@ -932,14 +964,15 @@
             }
 
             listEl.innerHTML = items.map(item => {
-                const stars = '★'.repeat(Math.max(1, Math.min(5, Number(item.rating) || 5))) +
-                              '☆'.repeat(5 - Math.max(1, Math.min(5, Number(item.rating) || 5)));
+                const ratingNum = Math.max(1, Math.min(5, Math.round(Number(item.rating) || 5)));
+                const stars = '★'.repeat(ratingNum) + '☆'.repeat(5 - ratingNum);
                 const dateStr = item.createdAt
                     ? new Date(item.createdAt).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
                     : '';
                 const safeAuthor = escapeHtml(item.userName || item.userEmail || 'Gebruiker');
                 const safeEmail = escapeHtml(item.userEmail || '');
                 const safeMsg = escapeHtml(item.message || '');
+                const safeId = escapeHtml(item.id || '');
 
                 return `
                     <div class="p-3 rounded-xl border transition space-y-1.5 ${
@@ -959,10 +992,10 @@
                         </div>
                         <p class="text-xs text-ink whitespace-pre-wrap break-words leading-relaxed">${safeMsg}</p>
                         <div class="pt-1 flex items-center justify-end gap-2">
-                            <button type="button" onclick="toggleFeedbackRead('${item.id}', ${!item.read})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-walnut/25 bg-cardboard/70 hover:bg-cardboard text-ink transition cursor-pointer">
+                            <button type="button" onclick="toggleFeedbackRead('${safeId}', ${!item.read})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-walnut/25 bg-cardboard/70 hover:bg-cardboard text-ink transition cursor-pointer">
                                 ${item.read ? 'Markeer ongelezen' : '✓ Afgehandeld'}
                             </button>
-                            <button type="button" onclick="deleteFeedbackItem('${item.id}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-burnt hover:bg-burnt/10 transition cursor-pointer">
+                            <button type="button" onclick="deleteFeedbackItem('${safeId}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-burnt hover:bg-burnt/10 transition cursor-pointer">
                                 Verwijder
                             </button>
                         </div>
@@ -972,13 +1005,14 @@
         }
 
         function setFeedbackRating(rating) {
-            cloudState.feedbackRating = rating;
+            const safeRating = Math.max(1, Math.min(5, Math.round(Number(rating) || 5)));
+            cloudState.feedbackRating = safeRating;
             const label = document.getElementById('feedback-rating-label');
-            if (label) label.textContent = `${rating} / 5`;
+            if (label) label.textContent = `${safeRating} / 5`;
             document.querySelectorAll('.feedback-star-btn').forEach(btn => {
                 const val = Number(btn.getAttribute('data-star'));
-                btn.classList.toggle('text-mustard', val <= rating);
-                btn.classList.toggle('text-walnut/25', val > rating);
+                btn.classList.toggle('text-mustard', val <= safeRating);
+                btn.classList.toggle('text-walnut/25', val > safeRating);
             });
         }
 
@@ -999,12 +1033,13 @@
 
             try {
                 const { collection, addDoc } = cloudState.firestoreApi;
+                const intRating = Math.max(1, Math.min(5, Math.round(Number(cloudState.feedbackRating) || 5)));
                 await addDoc(collection(cloudState.db, 'app_reviews'), {
                     uid: cloudState.user.uid,
-                    userName: getUserDisplayName(cloudState.user),
-                    userEmail: cloudState.user.email || '',
-                    rating: cloudState.feedbackRating || 5,
-                    message: message,
+                    userName: getUserDisplayName(cloudState.user).slice(0, 60),
+                    userEmail: String(cloudState.user.email || '').slice(0, 120),
+                    rating: intRating,
+                    message: message.slice(0, 600),
                     read: false,
                     createdAt: Date.now()
                 });
@@ -1057,6 +1092,11 @@
             saveLocalRecordsOnly();
 
             if (cloudState.enabled && cloudState.user && cloudState.db && !cloudState.isApplyingRemote) {
+                if (state.records.length > MAX_CLOUD_RECORDS) {
+                    updateCloudStatusUI(`Limiet bereikt (max. ${MAX_CLOUD_RECORDS})`);
+                    showToast(`Cloud-synchronisatie ondersteunt maximaal ${MAX_CLOUD_RECORDS} platen. Lokaal opgeslagen.`, 'error');
+                    return;
+                }
                 try {
                     const { doc, setDoc } = cloudState.firestoreApi;
                     const displayName = getUserDisplayName(cloudState.user);
@@ -1098,7 +1138,7 @@
                     statusLabel.textContent = 'Alleen-lezen weergave';
                     statusLabel.classList.remove('hidden');
                 }
-                authBtnLabel.textContent = 'Mijn bak';
+                authBtnLabel.textContent = '← Mijn bak';
                 if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-mustard';
                 return;
             }
@@ -1231,7 +1271,6 @@
                                 await syncSharedCopy(displayName, true);
                             } else if (cloudState.justRegistered) {
                                 cloudState.justRegistered = false;
-                                // Bewaar lokale platen zodat de merge-prompt ze kan aanbieden
                                 const keepLocal = cloudState.localBackupRecords.slice();
                                 cloudState.isApplyingRemote = true;
                                 state.records = [];
@@ -1490,11 +1529,11 @@
             }
         }
 
-        // Schrijft of verwijdert de publieke kopie, afhankelijk van de privacy-schakelaar
         async function syncSharedCopy(displayName, deleteWhenDisabled) {
             const { doc, setDoc, deleteDoc } = cloudState.firestoreApi;
             const ref = doc(cloudState.db, 'shared_wishlists', cloudState.user.uid);
             if (cloudState.sharingEnabled) {
+                if (state.records.length > MAX_CLOUD_RECORDS) return;
                 await setDoc(ref, {
                     records: state.records,
                     ownerName: displayName || getUserDisplayName(cloudState.user),
@@ -1754,7 +1793,7 @@
                 try {
                     const sharedSnap = await getDoc(doc(cloudState.db, 'shared_wishlists', friendUid));
                     if (!sharedSnap.exists()) {
-                        listEntries[friendUid].unshared = true; // geen melding, wel zichtbaar in de lijst
+                        listEntries[friendUid].unshared = true;
                         return;
                     }
                     const data = sharedSnap.data();
@@ -1851,10 +1890,11 @@
                 const key = recordIdentityKey(r);
                 const inOwn = ownKeys.has(key);
                 const year = r.releaseYear || extractYear(r.releaseDate);
+                const safeArt = escapeHtml(sanitizeImageUrl(r.artwork));
                 return `
                     <div class="flex items-center gap-3 p-2.5 bg-cardboard/60 border border-walnut/15 rounded-2xl">
                         <div class="w-12 h-12 rounded-lg overflow-hidden bg-vinyl shrink-0">
-                            <img src="${escapeHtml(r.artwork || FALLBACK_COVER)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_COVER}'" class="w-full h-full object-cover">
+                            <img src="${safeArt}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_COVER}'" class="w-full h-full object-cover">
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-xs sm:text-sm font-bold text-ink truncate">${escapeHtml(r.artist)}</p>
@@ -2017,7 +2057,9 @@
                 showToast('Je platenbak is nog leeg.', 'info');
                 return;
             }
-            const owner = cloudState.user ? getUserDisplayName(cloudState.user) : 'Mijn';
+            const owner = cloudState.sharedViewUid
+                ? (cloudState.sharedOwnerName || 'Gedeelde bak')
+                : (cloudState.user ? getUserDisplayName(cloudState.user) : 'Mijn');
             const lines = [`🎵 *De Platenbak — ${owner}*`, ''];
 
             const wanted = state.records.filter(r => !r.purchased);
@@ -2096,7 +2138,8 @@
 
         function toggleTrackPreview(recordId, trackIndex) {
             const record = state.records.find(r => r.id === recordId);
-            if (!record || !record.tracks[trackIndex] || !record.tracks[trackIndex].previewUrl) {
+            const safeUrl = record && record.tracks[trackIndex] ? sanitizeAudioUrl(record.tracks[trackIndex].previewUrl) : '';
+            if (!safeUrl) {
                 showToast('Geen audio-preview beschikbaar voor dit nummer.', 'info');
                 return;
             }
@@ -2112,7 +2155,7 @@
             }
 
             previewAudio.pause();
-            previewAudio.src = record.tracks[trackIndex].previewUrl;
+            previewAudio.src = safeUrl;
             state.playingRecordId = recordId;
             state.playingTrackIndex = trackIndex;
             previewAudio.play().catch(err => {
@@ -2264,6 +2307,7 @@
         }
 
         async function searchAlbums(query) {
+            if (cloudState.sharedViewUid) return;
             const modal = document.getElementById('search-modal');
             const label = document.getElementById('search-query-label');
             const body = document.getElementById('search-results-body');
@@ -2375,9 +2419,10 @@
                 }
 
                 body.innerHTML = lastApiSearchResults.map((item, idx) => {
-                    const highResArt = item.source === 'musicbrainz'
+                    const rawArt = item.source === 'musicbrainz'
                         ? item.artworkUrl100
                         : (item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '600x600bb') : FALLBACK_COVER);
+                    const highResArt = escapeHtml(sanitizeImageUrl(rawArt));
                     const alreadyInList = state.records.some(r => r.collectionId === item.collectionId);
                     const safeArtist = escapeHtml(item.artistName || 'Onbekende artiest');
                     const safeAlbum = escapeHtml(item.collectionName || 'Onbekend album');
@@ -2504,7 +2549,7 @@
                                 title: t.trackName,
                                 duration: formatDuration(ms),
                                 durationMs: ms,
-                                previewUrl: t.previewUrl || ''
+                                previewUrl: sanitizeAudioUrl(t.previewUrl || '')
                             };
                         });
                     }
@@ -2513,7 +2558,7 @@
                 }
             }
 
-            const highResArt = item.source === 'musicbrainz'
+            const rawHighRes = item.source === 'musicbrainz'
                 ? item.artworkUrl100
                 : (item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '600x600bb') : FALLBACK_COVER);
 
@@ -2523,7 +2568,7 @@
                 collectionId: item.collectionId,
                 artist: item.artistName || 'Onbekende artiest',
                 album: item.collectionName || 'Onbekend album',
-                artwork: highResArt,
+                artwork: sanitizeImageUrl(rawHighRes),
                 releaseDate: releaseDate,
                 releaseYear: extractYear(releaseDate),
                 genre: genre,
@@ -2564,6 +2609,7 @@
 
             const safeArtist = escapeHtml(details.artist);
             const safeAlbum = escapeHtml(details.album);
+            const safeArtwork = escapeHtml(sanitizeImageUrl(details.artwork));
             const fullDate = formatFullReleaseDate(details.releaseDate, details.releaseYear);
             const genre = escapeHtml(details.genre || 'Onbekend genre');
             const copyright = escapeHtml(details.copyright || '');
@@ -2588,7 +2634,7 @@
                     <div class="w-44 sm:w-48 shrink-0">
                         <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
                             <img 
-                                src="${details.artwork || FALLBACK_COVER}" 
+                                src="${safeArtwork}" 
                                 alt="${safeAlbum}" 
                                 onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
                                 class="w-full h-full object-cover"
@@ -2704,7 +2750,7 @@
                 collectionId: collectionId,
                 artist: details.artist,
                 album: details.album,
-                artwork: details.artwork,
+                artwork: sanitizeImageUrl(details.artwork),
                 releaseDate: details.releaseDate,
                 releaseYear: details.releaseYear,
                 genre: details.genre,
@@ -2819,10 +2865,9 @@
                     title: String(t.title),
                     duration: String(t.duration || ''),
                     durationMs: Number(t.durationMs) || 0,
-                    previewUrl: typeof t.previewUrl === 'string' ? t.previewUrl : ''
+                    previewUrl: sanitizeAudioUrl(t.previewUrl || '')
                 }));
 
-            // Id's worden altijd opnieuw veilig gegenereerd als ze vreemde tekens bevatten
             const rawId = String(item.id || '');
             const id = /^[A-Za-z0-9_-]{1,64}$/.test(rawId)
                 ? rawId
@@ -2833,7 +2878,7 @@
                 collectionId: item.collectionId != null ? String(item.collectionId) : '',
                 artist,
                 album,
-                artwork: typeof item.artwork === 'string' && item.artwork ? item.artwork : FALLBACK_COVER,
+                artwork: sanitizeImageUrl(item.artwork),
                 releaseDate: String(item.releaseDate || ''),
                 releaseYear: String(item.releaseYear || extractYear(item.releaseDate) || ''),
                 genre: String(item.genre || ''),
@@ -3010,18 +3055,20 @@
             if (state.viewMode === 'list') {
                 grid.className = 'flex flex-col gap-2.5';
                 grid.innerHTML = visibleRecords.map(record => {
+                    const safeId = escapeHtml(record.id);
                     const safeArtist = escapeHtml(record.artist);
                     const safeAlbum = escapeHtml(record.album);
+                    const safeArtwork = escapeHtml(sanitizeImageUrl(record.artwork));
                     const year = record.releaseYear || extractYear(record.releaseDate);
                     const genre = escapeHtml(record.genre || '');
                     const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
                     const lpFormat = estimateLpFormat(record.totalDurationMs, trackCount);
 
                     return `
-                        <article onclick="openDetailModal('${record.id}')" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer">
+                        <article onclick="openDetailModal('${safeId}')" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer">
                             <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-vinyl shrink-0 shadow-xs">
                                 <img 
-                                    src="${record.artwork || FALLBACK_COVER}" 
+                                    src="${safeArtwork}" 
                                     alt="${safeAlbum}"
                                     onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
                                     class="w-full h-full object-cover ${record.purchased ? 'opacity-80 saturate-75' : ''}"
@@ -3054,8 +3101,10 @@
 
             grid.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6';
             grid.innerHTML = visibleRecords.map(record => {
+                const safeId = escapeHtml(record.id);
                 const safeArtist = escapeHtml(record.artist);
                 const safeAlbum = escapeHtml(record.album);
+                const safeArtwork = escapeHtml(sanitizeImageUrl(record.artwork));
                 const year = record.releaseYear || extractYear(record.releaseDate);
                 const genre = escapeHtml(record.genre || '');
                 const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
@@ -3066,7 +3115,7 @@
                 if (lpFormat) metaParts.push(lpFormat);
 
                 return `
-                    <article onclick="openDetailModal('${record.id}')" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer">
+                    <article onclick="openDetailModal('${safeId}')" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer">
                         <!-- Platenhoes + uitschuivend vinyl -->
                         <div 
                             class="vinyl-card-wrapper relative aspect-square w-full max-w-full overflow-hidden rounded-xl mb-2.5 sm:mb-3 select-none pr-7 sm:pr-9"
@@ -3078,7 +3127,7 @@
                             <!-- Albumhoes -->
                             <div class="album-sleeve relative w-full h-full rounded-xl overflow-hidden bg-vinyl z-10">
                                 <img 
-                                    src="${record.artwork || FALLBACK_COVER}" 
+                                    src="${safeArtwork}" 
                                     alt="${safeAlbum} - ${safeArtist}"
                                     onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
                                     class="w-full h-full object-cover ${record.purchased ? 'opacity-85 saturate-75' : ''}"
@@ -3131,8 +3180,10 @@
             const modal = document.getElementById('detail-modal');
             const body = document.getElementById('detail-modal-body');
 
+            const safeId = escapeHtml(record.id);
             const safeArtist = escapeHtml(record.artist);
             const safeAlbum = escapeHtml(record.album);
+            const safeArtwork = escapeHtml(sanitizeImageUrl(record.artwork));
             const fullDate = formatFullReleaseDate(record.releaseDate, record.releaseYear);
             const genre = escapeHtml(record.genre || 'Onbekend genre');
             const copyright = escapeHtml(record.copyright || '');
@@ -3143,7 +3194,7 @@
             const tracksHtml = tracks.length > 0
                 ? tracks.map((t, idx) => {
                     const isPlaying = state.playingRecordId === record.id && state.playingTrackIndex === idx && !previewAudio.paused;
-                    const hasPreview = Boolean(t.previewUrl);
+                    const hasPreview = Boolean(sanitizeAudioUrl(t.previewUrl));
 
                     return `
                         <div data-track-row data-track-index="${idx}" class="flex items-center justify-between gap-3 py-2 px-3 rounded-xl hover:bg-cardboard/80 transition ${isPlaying ? 'bg-burnt/10' : ''}">
@@ -3152,7 +3203,7 @@
                                 ${hasPreview ? `
                                     <button 
                                         data-track-btn
-                                        onclick="toggleTrackPreview('${record.id}', ${idx})"
+                                        onclick="toggleTrackPreview('${safeId}', ${idx})"
                                         title="${isPlaying ? 'Pauzeer preview' : 'Beluister 30-sec preview'}"
                                         class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
                                             isPlaying
@@ -3179,7 +3230,7 @@
                     <div class="w-44 sm:w-48 shrink-0">
                         <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
                             <img 
-                                src="${record.artwork || FALLBACK_COVER}" 
+                                src="${safeArtwork}" 
                                 alt="${safeAlbum}" 
                                 onerror="this.onerror=null;this.src='${FALLBACK_COVER}'"
                                 class="w-full h-full object-cover"
@@ -3196,7 +3247,7 @@
                         <div class="w-full mt-4 flex flex-col gap-2">
                             ${!cloudState.sharedViewUid ? `
                                 <button 
-                                    onclick="togglePurchased('${record.id}', true)"
+                                    onclick="togglePurchased('${safeId}', true)"
                                     class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
                                         record.purchased
                                             ? 'bg-olive text-paper hover:bg-olive/90'
@@ -3206,13 +3257,13 @@
                                     ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
                                 </button>
                                 <button 
-                                    onclick="openEditRecordModal('${record.id}')"
+                                    onclick="openEditRecordModal('${safeId}')"
                                     class="w-full py-2 px-4 rounded-xl text-xs font-bold text-ink bg-cardboard hover:bg-mustard/25 border border-walnut/25 transition cursor-pointer"
                                 >
                                     ✎ Plaat bewerken
                                 </button>
                                 <button 
-                                    onclick="deleteRecord('${record.id}', true)"
+                                    onclick="deleteRecord('${safeId}', true)"
                                     class="w-full py-2 px-4 rounded-xl text-xs font-semibold text-walnut hover:text-burnt hover:bg-burnt/10 border border-walnut/20 transition cursor-pointer"
                                 >
                                     Verwijder uit platenbak
@@ -3295,6 +3346,7 @@
 
             document.getElementById('api-search-form').addEventListener('submit', (e) => {
                 e.preventDefault();
+                if (cloudState.sharedViewUid) return;
                 const query = apiInput.value.trim();
                 if (!query) {
                     showToast('Typ eerst een artiest of albumnaam.', 'info');
@@ -3419,6 +3471,7 @@
             });
 
             const openManualModal = () => {
+                if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
                 closeSearchModal();
                 document.getElementById('manual-edit-id').value = '';
                 document.getElementById('manual-modal-title').textContent = 'LP Handmatig Toevoegen';
@@ -3446,6 +3499,8 @@
 
                 if (!artist || !album) return;
 
+                const safeCover = sanitizeImageUrl(cover);
+
                 const parsedTrackTitles = rawTracks
                     .split('\n')
                     .map(line => line.trim())
@@ -3461,7 +3516,7 @@
                                 title,
                                 duration: prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase() ? (prevMatch.duration || '') : '',
                                 durationMs: prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase() ? (prevMatch.durationMs || 0) : 0,
-                                previewUrl: prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase() ? (prevMatch.previewUrl || '') : ''
+                                previewUrl: prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase() ? sanitizeAudioUrl(prevMatch.previewUrl || '') : ''
                             };
                         });
 
@@ -3471,7 +3526,7 @@
                         existing.releaseDate = year ? `${year}-01-01` : '';
                         existing.genre = genre;
                         existing.copyright = copyright;
-                        existing.artwork = cover || FALLBACK_COVER;
+                        existing.artwork = safeCover;
                         existing.tracks = updatedTracks;
                         existing.purchased = isPurchased;
 
@@ -3490,7 +3545,7 @@
                     id: 'manual-' + Date.now(),
                     artist,
                     album,
-                    artwork: cover || FALLBACK_COVER,
+                    artwork: safeCover,
                     releaseDate: year ? `${year}-01-01` : '',
                     releaseYear: year || '',
                     genre: genre,
