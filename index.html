@@ -185,6 +185,15 @@
                 0 4px 10px -2px rgba(35, 29, 26, 0.18);
         }
 
+        /* Vierkante hoes: breedte minus de rand waar de plaat uitsteekt, hoogte gelijk aan breedte */
+        .sleeve-square {
+            width: calc(100% - 1.75rem);
+            aspect-ratio: 1 / 1;
+        }
+        @media (min-width: 640px) {
+            .sleeve-square { width: calc(100% - 2.25rem); }
+        }
+
         .sleeve-wear {
             background: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 35%, rgba(0,0,0,0.16) 100%);
             pointer-events: none;
@@ -522,6 +531,13 @@
                                     <span class="block text-walnut/85 mt-0.5">Uit: je deellink werkt niet meer, de gedeelde kopie wordt verwijderd en niemand kan je bak bekijken of volgen. Wie je al volgde, ziet geen wijzigingen meer.</span>
                                 </span>
                             </label>
+                            <label class="flex items-start gap-2.5 cursor-pointer select-none pt-2.5 border-t border-walnut/15">
+                                <input type="checkbox" id="privacy-notes-toggle" class="mt-0.5 w-4 h-4 accent-olive rounded cursor-pointer shrink-0">
+                                <span class="text-xs">
+                                    <span class="block text-sm font-semibold text-ink">Toon mijn notities in de gedeelde bak</span>
+                                    <span class="block text-walnut/85 mt-0.5">Aan: notities zoals "max. € 25" of "cadeautip" zijn zichtbaar voor iedereen met je link. Namen bij geleende platen worden nooit gedeeld.</span>
+                                </span>
+                            </label>
                         </div>
 
                         <!-- Collectie Delen (Link + WhatsApp/Tekst) -->
@@ -825,7 +841,6 @@
     <script>
         const STORAGE_KEY = 'de_platenbak_vinyl_wishlist_v2';
         const VIEW_MODE_KEY = 'de_platenbak_view_mode';
-        const ADMIN_EMAIL = 'rbpstevens@gmail.com';
         const ADMIN_UID = 'uCyGKXboPATU7S3vfnKpEBSfueD3';
         const MAX_CLOUD_RECORDS = 2000;
 
@@ -869,7 +884,9 @@
             sharedOwnerName: '',
             feedbackRating: 5,
             adminFeedbackItems: [],
-            sharingEnabled: true,
+            sharingEnabled: false,
+            privacyKnown: false,
+            shareNotes: false,
             sharedLoaded: false,
             following: false,
             pendingFollowUid: '',
@@ -929,6 +946,7 @@
             loadInitialRecords();
             bindEvents();
             bindFollowEvents();
+            bindActionDelegation();
             initAudioPlayer();
             setFeedbackRating(5);
             setAccountTab('share');
@@ -959,7 +977,7 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed)) {
-                        state.records = parsed.map(r => normalizeImportedRecord(r) || r).filter(Boolean);
+                        state.records = parsed.map(normalizeImportedRecord).filter(Boolean);
                         cloudState.localBackupRecords = state.records.slice();
                         return;
                     }
@@ -980,9 +998,7 @@
         }
 
         function isAdminUser(user = cloudState.user) {
-            if (!user) return false;
-            if (ADMIN_UID && user.uid === ADMIN_UID) return true;
-            return Boolean(user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+            return Boolean(user && ADMIN_UID && user.uid === ADMIN_UID);
         }
 
         function updateAdminFeedbackUI() {
@@ -1057,10 +1073,10 @@
                         </div>
                         <p class="text-xs text-ink whitespace-pre-wrap break-words leading-relaxed">${safeMsg}</p>
                         <div class="pt-1 flex items-center justify-end gap-2">
-                            <button type="button" onclick="toggleFeedbackRead('${escapeHtml(item.id)}', ${!item.read})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-walnut/25 bg-cardboard/70 hover:bg-cardboard text-ink transition cursor-pointer">
+                            <button type="button" data-action="feedback-toggle-read" data-id="${escapeHtml(item.id)}" data-read="${!item.read}" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-walnut/25 bg-cardboard/70 hover:bg-cardboard text-ink transition cursor-pointer">
                                 ${item.read ? 'Markeer ongelezen' : '✓ Afgehandeld'}
                             </button>
-                            <button type="button" onclick="deleteFeedbackItem('${escapeHtml(item.id)}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-burnt hover:bg-burnt/10 transition cursor-pointer">
+                            <button type="button" data-action="feedback-delete" data-id="${escapeHtml(item.id)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-burnt hover:bg-burnt/10 transition cursor-pointer">
                                 Verwijder
                             </button>
                         </div>
@@ -1171,6 +1187,7 @@
                         email: cloudState.user.email || '',
                         displayName: displayName
                     });
+                    if (!cloudState.privacyKnown) await loadPrivacySettings(cloudState.user.uid);
                     await syncSharedCopy(displayName, false);
                     updateCloudStatusUI('Gesynchroniseerd');
                 } catch (err) {
@@ -1246,8 +1263,7 @@
                         profileNameInput.value = displayName;
                     }
                     cloudStateEl.textContent = customNote || 'Live gesynchroniseerd met Cloud Firestore';
-                    const privacyToggle = document.getElementById('privacy-share-toggle');
-                    if (privacyToggle) privacyToggle.checked = cloudState.sharingEnabled;
+                    syncPrivacyCheckboxes();
 
                     const localCount = cloudState.localBackupRecords.length;
                     if (localCount > 0 && state.records.length === 0) {
@@ -1300,7 +1316,7 @@
                     try {
                         const sharedSnap = await getDoc(doc(db, 'shared_wishlists', cloudState.sharedViewUid));
                         if (sharedSnap.exists() && Array.isArray(sharedSnap.data().records)) {
-                            state.records = sharedSnap.data().records.map(r => normalizeImportedRecord(r) || r).filter(Boolean);
+                            state.records = sharedSnap.data().records.map(normalizeImportedRecord).filter(Boolean);
                             cloudState.sharedOwnerName = sharedSnap.data().ownerName || 'Vriend';
                             cloudState.sharedLoaded = true;
                             updateCloudStatusUI();
@@ -1347,7 +1363,7 @@
                             const snap = await getDoc(userDocRef);
                             if (snap.exists() && Array.isArray(snap.data().records)) {
                                 cloudState.isApplyingRemote = true;
-                                state.records = snap.data().records.map(r => normalizeImportedRecord(r) || r).filter(Boolean);
+                                state.records = snap.data().records.map(normalizeImportedRecord).filter(Boolean);
                                 saveLocalRecordsOnly();
                                 cloudState.isApplyingRemote = false;
                                 render();
@@ -1384,7 +1400,7 @@
                             const data = snapshot.data();
                             if (!Array.isArray(data.records)) return;
 
-                            const normalizedRemote = data.records.map(r => normalizeImportedRecord(r) || r).filter(Boolean);
+                            const normalizedRemote = data.records.map(normalizeImportedRecord).filter(Boolean);
                             const remoteJson = JSON.stringify(normalizedRemote);
                             const currentJson = JSON.stringify(state.records);
                             if (remoteJson !== currentJson) {
@@ -1601,26 +1617,45 @@
         }
 
         async function loadPrivacySettings(uid) {
-            cloudState.sharingEnabled = true;
+            // Veilig uitgangspunt: zolang de instelling niet gelezen is, wordt er niets gedeeld of verwijderd.
+            cloudState.sharingEnabled = false;
+            cloudState.shareNotes = false;
+            cloudState.privacyKnown = false;
             try {
                 const { doc, getDoc } = cloudState.firestoreApi;
                 const snap = await getDoc(doc(cloudState.db, 'users', uid, 'settings', 'privacy'));
                 if (snap.exists()) {
-                    cloudState.sharingEnabled = snap.data().sharingEnabled !== false;
+                    const data = snap.data();
+                    cloudState.sharingEnabled = data.sharingEnabled !== false;
+                    cloudState.shareNotes = data.shareNotes === true;
+                } else {
+                    // Nog nooit ingesteld: bestaande links blijven werken (delen aan, notities niet).
+                    cloudState.sharingEnabled = true;
                 }
+                cloudState.privacyKnown = true;
             } catch (err) {
-                console.warn('Kon privacy-instelling niet laden (standaard: delen aan):', err);
+                console.warn('Privacy-instelling kon niet worden gelezen; er wordt niets gedeeld of verwijderd:', err);
             }
         }
 
+        // Openbare kopie: namen bij geleende platen worden nooit gedeeld, notities alleen na toestemming.
+        function buildPublicRecords(records) {
+            return (Array.isArray(records) ? records : []).map(r => {
+                const copy = { ...r, borrowedFrom: '' };
+                if (!cloudState.shareNotes) copy.note = '';
+                return copy;
+            });
+        }
+
         async function syncSharedCopy(displayName, deleteWhenDisabled) {
+            if (!cloudState.privacyKnown) return;
             const { doc, setDoc, deleteDoc } = cloudState.firestoreApi;
             const ref = doc(cloudState.db, 'shared_wishlists', cloudState.user.uid);
             const cleanOwnerName = String(displayName || getUserDisplayName(cloudState.user) || 'Gebruiker').slice(0, 60);
             if (cloudState.sharingEnabled) {
                 if (state.records.length > MAX_CLOUD_RECORDS) return;
                 await setDoc(ref, {
-                    records: state.records,
+                    records: buildPublicRecords(state.records),
                     ownerName: cleanOwnerName,
                     updatedAt: Date.now()
                 });
@@ -1633,28 +1668,72 @@
             }
         }
 
+        async function persistPrivacy(next) {
+            const { doc, setDoc } = cloudState.firestoreApi;
+            await setDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'settings', 'privacy'), {
+                sharingEnabled: next.sharingEnabled,
+                shareNotes: next.shareNotes
+            });
+            cloudState.sharingEnabled = next.sharingEnabled;
+            cloudState.shareNotes = next.shareNotes;
+            cloudState.privacyKnown = true;
+            await syncSharedCopy(getUserDisplayName(cloudState.user), true);
+        }
+
+        function syncPrivacyCheckboxes() {
+            const sharing = document.getElementById('privacy-share-toggle');
+            const notes = document.getElementById('privacy-notes-toggle');
+            if (sharing) sharing.checked = cloudState.sharingEnabled;
+            if (notes) {
+                notes.checked = cloudState.shareNotes;
+                notes.disabled = !cloudState.sharingEnabled;
+            }
+        }
+
         async function handlePrivacyToggle(e) {
             const checkbox = e.target;
             if (!cloudState.user || !cloudState.db || !cloudState.firestoreApi) {
-                checkbox.checked = cloudState.sharingEnabled;
+                syncPrivacyCheckboxes();
                 return;
             }
+            const previous = { sharingEnabled: cloudState.sharingEnabled, shareNotes: cloudState.shareNotes, known: cloudState.privacyKnown };
             const wanted = checkbox.checked;
-            const previous = cloudState.sharingEnabled;
             try {
-                const { doc, setDoc } = cloudState.firestoreApi;
-                await setDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'settings', 'privacy'), {
-                    sharingEnabled: wanted
-                });
-                cloudState.sharingEnabled = wanted;
-                await syncSharedCopy(getUserDisplayName(cloudState.user), true);
+                await persistPrivacy({ sharingEnabled: wanted, shareNotes: cloudState.shareNotes });
+                syncPrivacyCheckboxes();
                 showToast(wanted
                     ? 'Je platenbak is weer deelbaar en volgbaar.'
                     : 'Delen uitgezet: je deellink werkt niet meer.', 'info');
             } catch (err) {
                 console.error('Privacy-instelling opslaan mislukt:', err);
-                cloudState.sharingEnabled = previous;
-                checkbox.checked = previous;
+                cloudState.sharingEnabled = previous.sharingEnabled;
+                cloudState.shareNotes = previous.shareNotes;
+                cloudState.privacyKnown = previous.known;
+                syncPrivacyCheckboxes();
+                showToast('Instelling opslaan mislukt. Controleer de Firestore-regels.', 'error');
+            }
+        }
+
+        async function handleNotesToggle(e) {
+            const checkbox = e.target;
+            if (!cloudState.user || !cloudState.db || !cloudState.firestoreApi) {
+                syncPrivacyCheckboxes();
+                return;
+            }
+            const previous = { sharingEnabled: cloudState.sharingEnabled, shareNotes: cloudState.shareNotes, known: cloudState.privacyKnown };
+            const wanted = checkbox.checked;
+            try {
+                await persistPrivacy({ sharingEnabled: cloudState.sharingEnabled, shareNotes: wanted });
+                syncPrivacyCheckboxes();
+                showToast(wanted
+                    ? 'Je notities zijn nu zichtbaar in de gedeelde bak.'
+                    : 'Je notities worden niet meer gedeeld.', 'info');
+            } catch (err) {
+                console.error('Notitie-instelling opslaan mislukt:', err);
+                cloudState.sharingEnabled = previous.sharingEnabled;
+                cloudState.shareNotes = previous.shareNotes;
+                cloudState.privacyKnown = previous.known;
+                syncPrivacyCheckboxes();
                 showToast('Instelling opslaan mislukt. Controleer de Firestore-regels.', 'error');
             }
         }
@@ -1985,7 +2064,7 @@
                 return `
                     <div class="flex items-center gap-3 p-2.5 bg-cardboard/60 border border-walnut/15 rounded-2xl">
                         <div class="w-12 h-12 rounded-lg overflow-hidden bg-vinyl shrink-0">
-                            <img src="${safeArt}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_COVER}'" class="w-full h-full object-cover">
+                            <img src="${safeArt}" alt="" onerror="this.onerror=null;this.src=FALLBACK_COVER" class="w-full h-full object-contain">
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-xs sm:text-sm font-bold text-ink truncate">${escapeHtml(r.artist)}</p>
@@ -2046,6 +2125,7 @@
                 purchased: false,
                 borrowed: false,
                 borrowedFrom: '',
+                note: '',
                 addedAt: Date.now()
             };
             state.records.unshift(newRecord);
@@ -2099,6 +2179,7 @@
             });
 
             document.getElementById('privacy-share-toggle').addEventListener('change', handlePrivacyToggle);
+            document.getElementById('privacy-notes-toggle').addEventListener('change', handleNotesToggle);
 
             document.getElementById('followed-list').addEventListener('click', (e) => {
                 const btn = e.target.closest('[data-followed-unfollow]');
@@ -2135,6 +2216,10 @@
         function copyShareLink() {
             if (!cloudState.user) {
                 showToast('Log eerst in om een live deellink te maken.', 'info');
+                return;
+            }
+            if (!cloudState.privacyKnown) {
+                showToast('Je privacy-instelling kon niet geladen worden. Probeer het later opnieuw.', 'error');
                 return;
             }
             if (!cloudState.sharingEnabled) {
@@ -2202,7 +2287,9 @@
                 cloudState.localBackupRecords = [];
                 cloudState.followUpdates = {};
                 cloudState.followedList = [];
-                cloudState.sharingEnabled = true;
+                cloudState.sharingEnabled = false;
+                cloudState.shareNotes = false;
+                cloudState.privacyKnown = false;
                 cloudState.accountTab = 'share';
                 setAccountTab('share');
                 renderFollowUpdates();
@@ -2542,13 +2629,13 @@
                     const sourceBadge = item.source === 'musicbrainz' ? 'MusicBrainz' : 'iTunes';
 
                     return `
-                        <div onclick="previewSearchResult(${idx})" onkeydown="handleCardKeydown(event, () => previewSearchResult(${idx}))" role="button" tabindex="0" title="Klik om albumdetails &amp; tracklist te bekijken" class="w-full shrink-0 flex items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0 focus:outline-none focus:ring-2 focus:ring-burnt">
+                        <div data-action="preview-result" data-idx="${idx}" role="button" tabindex="0" title="Klik om albumdetails &amp; tracklist te bekijken" class="w-full shrink-0 flex items-center gap-2.5 sm:gap-3.5 p-2.5 sm:p-3 bg-cardboard/60 hover:bg-cardboard border border-walnut/20 rounded-2xl transition min-w-0 focus:outline-none focus:ring-2 focus:ring-burnt">
                             <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shadow-sm shrink-0 bg-vinyl/10">
                                 <img 
                                     src="${safeArt}" 
                                     alt="${safeAlbum}" 
                                     onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                    class="w-full h-full object-cover"
+                                    class="w-full h-full object-contain"
                                 >
                                 ${isExplicit ? `
                                     <span class="absolute bottom-1 right-1 bg-vinyl/90 text-paper font-mono text-[9px] font-bold px-1 rounded">E</span>
@@ -2566,7 +2653,7 @@
                             </div>
                             <button 
                                 type="button"
-                                onclick="event.stopPropagation(); addAlbumFromSearchIndex(${idx}, this, true)"
+                                data-action="add-result" data-idx="${idx}"
                                 ${alreadyInList ? 'disabled' : ''}
                                 class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
                                     alreadyInList
@@ -2746,7 +2833,7 @@
                                     <button 
                                         data-track-btn
                                         type="button"
-                                        onclick="toggleTrackPreview('${previewScopeId}', ${idx}, '${escapeHtml(safeTrackPreview)}')"
+                                        data-action="toggle-track" data-scope="${previewScopeId}" data-idx="${idx}" data-url="${escapeHtml(safeTrackPreview)}"
                                         title="${isPlaying ? 'Pauzeer preview' : 'Beluister 30-sec preview'}"
                                         class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
                                             isPlaying
@@ -2776,7 +2863,7 @@
                                 src="${safeArtwork}" 
                                 alt="${safeAlbum}" 
                                 onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                class="w-full h-full object-cover"
+                                class="w-full h-full object-contain"
                             >
                             <div class="sleeve-wear absolute inset-0"></div>
                             ${details.explicit ? `
@@ -2791,7 +2878,7 @@
                             ${!cloudState.sharedViewUid ? `
                                 <button 
                                     type="button"
-                                    onclick="confirmAddFromPreview(${resultIndex}, this)"
+                                    data-action="confirm-add-preview" data-idx="${resultIndex}"
                                     class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-burnt text-paper hover:bg-[#c24d2b] transition shadow-sm cursor-pointer"
                                 >
                                     + Toevoegen aan platenbak
@@ -2799,7 +2886,7 @@
                             ` : ''}
                             <button 
                                 type="button"
-                                onclick="backToSearchResults()"
+                                data-action="back-to-results"
                                 class="w-full py-2 px-4 rounded-xl text-xs font-semibold text-walnut hover:bg-walnut/10 border border-walnut/25 transition cursor-pointer"
                             >
                                 &larr; Terug naar zoekresultaten
@@ -3205,12 +3292,41 @@
             return { label: 'Gezocht', stampClass: 'wanted-stamp' };
         }
 
-        function handleCardKeydown(event, actionFn) {
-            if (!event) return;
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                if (typeof actionFn === 'function') actionFn();
-            }
+        // =====================================================================
+        // KLIK- & TOETSENBORD-DELEGATIE (GEEN INLINE onclick MET GEBRUIKERSDATA)
+        // =====================================================================
+        const UI_ACTIONS = {
+            'open-detail': (el) => openDetailModal(el.dataset.id),
+            'toggle-purchased': (el) => togglePurchased(el.dataset.id, true),
+            'edit-record': (el) => openEditRecordModal(el.dataset.id),
+            'delete-record': (el) => deleteRecord(el.dataset.id, true),
+            'toggle-track': (el) => toggleTrackPreview(el.dataset.scope, Number(el.dataset.idx), el.dataset.url || ''),
+            'preview-result': (el) => previewSearchResult(Number(el.dataset.idx)),
+            'add-result': (el) => addAlbumFromSearchIndex(Number(el.dataset.idx), el, true),
+            'confirm-add-preview': (el) => confirmAddFromPreview(Number(el.dataset.idx), el),
+            'back-to-results': () => backToSearchResults(),
+            'feedback-toggle-read': (el) => toggleFeedbackRead(el.dataset.id, el.dataset.read === 'true'),
+            'feedback-delete': (el) => deleteFeedbackItem(el.dataset.id)
+        };
+
+        function bindActionDelegation() {
+            document.addEventListener('click', (e) => {
+                const el = e.target.closest ? e.target.closest('[data-action]') : null;
+                if (!el) return;
+                const handler = UI_ACTIONS[el.dataset.action];
+                if (handler) handler(el, e);
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                const el = e.target;
+                if (!el || !el.dataset || !el.dataset.action) return;
+                if (el.tagName === 'BUTTON' || el.tagName === 'A') return; // native knoppen regelen dit zelf
+                const handler = UI_ACTIONS[el.dataset.action];
+                if (handler) {
+                    e.preventDefault();
+                    handler(el, e);
+                }
+            });
         }
 
         function render() {
@@ -3270,13 +3386,13 @@
                     const statusBadge = getRecordStatusBadge(record);
 
                     return `
-                        <article onclick="openDetailModal('${safeId}')" onkeydown="handleCardKeydown(event, () => openDetailModal('${safeId}'))" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt">
+                        <article data-action="open-detail" data-id="${safeId}" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="group flex items-center gap-3 p-2.5 sm:p-3 bg-cardboard/75 hover:bg-cardboard border border-walnut/20 rounded-2xl transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt">
                             <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-vinyl shrink-0 shadow-xs">
                                 <img 
                                     src="${safeArtwork}" 
                                     alt="${safeAlbum}"
                                     onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                    class="w-full h-full object-cover ${record.purchased ? 'opacity-80 saturate-75' : ''}"
+                                    class="w-full h-full object-contain ${record.purchased ? 'opacity-80 saturate-75' : ''}"
                                 >
                             </div>
 
@@ -3319,22 +3435,22 @@
                 if (lpFormat) metaParts.push(escapeHtml(lpFormat));
 
                 return `
-                    <article onclick="openDetailModal('${safeId}')" onkeydown="handleCardKeydown(event, () => openDetailModal('${safeId}'))" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt rounded-xl">
+                    <article data-action="open-detail" data-id="${safeId}" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt rounded-xl">
                         <!-- Platenhoes + uitschuivend vinyl -->
                         <div 
-                            class="vinyl-card-wrapper relative aspect-square w-full max-w-full overflow-hidden rounded-xl mb-2.5 sm:mb-3 select-none pr-7 sm:pr-9"
+                            class="vinyl-card-wrapper relative w-full max-w-full overflow-hidden rounded-xl mb-2.5 sm:mb-3 select-none"
                             title="Klik voor tracklist & details"
                         >
                             <!-- Vinylplaat op de achtergrond -->
                             <div class="vinyl-disc absolute top-2 bottom-2 right-1.5 aspect-square rounded-full z-0"></div>
 
                             <!-- Albumhoes -->
-                            <div class="album-sleeve relative w-full h-full rounded-xl overflow-hidden bg-vinyl z-10">
+                            <div class="album-sleeve sleeve-square relative rounded-xl overflow-hidden bg-vinyl z-10">
                                 <img 
                                     src="${safeArtwork}" 
                                     alt="${safeAlbum} - ${safeArtist}"
                                     onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                    class="w-full h-full object-cover ${record.purchased ? 'opacity-85 saturate-75' : ''}"
+                                    class="w-full h-full object-contain ${record.purchased ? 'opacity-85 saturate-75' : ''}"
                                 >
                                 <div class="sleeve-wear absolute inset-0"></div>
 
@@ -3425,7 +3541,7 @@
                                     <button 
                                         data-track-btn
                                         type="button"
-                                        onclick="toggleTrackPreview('${safeId}', ${idx})"
+                                        data-action="toggle-track" data-scope="${safeId}" data-idx="${idx}"
                                         title="${isPlaying ? 'Pauzeer preview' : 'Beluister 30-sec preview'}"
                                         class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
                                             isPlaying
@@ -3455,7 +3571,7 @@
                                 src="${safeArtwork}" 
                                 alt="${safeAlbum}" 
                                 onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                class="w-full h-full object-cover"
+                                class="w-full h-full object-contain"
                             >
                             <div class="sleeve-wear absolute inset-0"></div>
                             ${record.explicit ? `
@@ -3470,7 +3586,7 @@
                             ${!isSharedView ? `
                                 <button 
                                     type="button"
-                                    onclick="togglePurchased('${safeId}', true)"
+                                    data-action="toggle-purchased" data-id="${safeId}"
                                     class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
                                         record.purchased
                                             ? 'bg-olive text-paper hover:bg-olive/90'
@@ -3493,14 +3609,14 @@
                             ${!isSharedView ? `
                                 <button 
                                     type="button"
-                                    onclick="openEditRecordModal('${safeId}')"
+                                    data-action="edit-record" data-id="${safeId}"
                                     class="w-full py-2 px-4 rounded-xl text-xs font-bold text-ink bg-cardboard hover:bg-mustard/25 border border-walnut/25 transition cursor-pointer"
                                 >
                                     ✎ Plaat bewerken
                                 </button>
                                 <button 
                                     type="button"
-                                    onclick="deleteRecord('${safeId}', true)"
+                                    data-action="delete-record" data-id="${safeId}"
                                     class="w-full py-2 px-4 rounded-xl text-xs font-semibold text-walnut hover:text-burnt hover:bg-burnt/10 border border-walnut/20 transition cursor-pointer"
                                 >
                                     Verwijder uit platenbak
