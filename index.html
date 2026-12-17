@@ -341,10 +341,10 @@
         <!-- Volgen: balk in gedeelde weergave -->
         <section id="follow-bar" class="hidden mb-4 p-3 rounded-2xl bg-cardboard border border-walnut/20 flex flex-wrap items-center justify-between gap-2.5">
             <p id="follow-bar-text" class="text-sm text-ink min-w-0"></p>
-            <div class="flex items-center gap-2 shrink-0">
-                <button id="compare-bar-btn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer">Vergelijk met mijn bak</button>
-                <button id="follow-bar-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer"></button>
-                <button id="unfollow-bar-btn" type="button" class="hidden px-3 py-1.5 rounded-xl border border-walnut/30 text-walnut font-semibold text-xs hover:bg-walnut/10 transition cursor-pointer">Ontvolgen</button>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button id="compare-bar-btn" type="button" class="hidden flex-1 sm:flex-none whitespace-nowrap px-3 py-2 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer">Vergelijk met mijn bak</button>
+                <button id="follow-bar-btn" type="button" class="flex-1 sm:flex-none whitespace-nowrap px-3.5 py-2 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer"></button>
+                <button id="unfollow-bar-btn" type="button" class="hidden flex-1 sm:flex-none whitespace-nowrap px-3 py-2 rounded-xl border border-walnut/30 text-walnut font-semibold text-xs hover:bg-walnut/10 transition cursor-pointer">Ontvolgen</button>
             </div>
         </section>
 
@@ -461,7 +461,7 @@
     <!-- FOOTER                                                                -->
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
-        <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
+        <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz • versie 2026-12-17</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -1849,17 +1849,17 @@
             if (!cloudState.user) {
                 btn.textContent = 'Log in om te volgen';
                 btn.disabled = false;
-                btn.className = 'px-3.5 py-1.5 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer';
+                btn.className = 'flex-1 sm:flex-none whitespace-nowrap px-3.5 py-2 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer';
                 unfollowBtn.classList.add('hidden');
             } else if (cloudState.following) {
                 btn.textContent = '✓ Je volgt deze bak';
                 btn.disabled = true;
-                btn.className = 'px-3.5 py-1.5 rounded-xl bg-olive/20 text-olive border border-olive/30 font-semibold text-xs cursor-default';
+                btn.className = 'flex-1 sm:flex-none whitespace-nowrap px-3.5 py-2 rounded-xl bg-olive/20 text-olive border border-olive/30 font-semibold text-xs cursor-default';
                 unfollowBtn.classList.remove('hidden');
             } else {
                 btn.textContent = '+ Volg deze bak';
                 btn.disabled = false;
-                btn.className = 'px-3.5 py-1.5 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer';
+                btn.className = 'flex-1 sm:flex-none whitespace-nowrap px-3.5 py-2 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer';
                 unfollowBtn.classList.add('hidden');
             }
         }
