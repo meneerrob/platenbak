@@ -1879,19 +1879,21 @@
             box.innerHTML = `
                 <p class="text-[11px] font-mono uppercase tracking-wider text-walnut/80">Je volgt (${list.length})</p>
                 ${list.map(item => `
-                    <div class="flex flex-wrap items-center gap-2 p-2 bg-paper border border-walnut/15 rounded-xl">
-                        <div class="flex-1 min-w-[110px]">
-                            <p class="text-xs font-bold text-ink truncate">${escapeHtml(item.name)}</p>
+                    <div class="flex flex-col gap-2 p-2.5 bg-paper border border-walnut/15 rounded-xl">
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-ink truncate">${escapeHtml(item.name)}</p>
                             ${item.unshared ? '<p class="text-[10px] font-mono text-walnut/70">Deelt zijn bak niet meer</p>' : ''}
                         </div>
-                        ${item.unshared ? '' : `
-                            <button type="button" data-action="compare-open" data-uid="${escapeHtml(item.uid)}"
-                                class="px-2.5 py-1 rounded-lg bg-paper border border-walnut/30 text-walnut font-semibold text-[11px] hover:bg-walnut/10 transition cursor-pointer shrink-0">Vergelijk</button>
-                            <a href="${escapeHtml(window.location.pathname)}?deel=${encodeURIComponent(item.uid)}" target="_blank" rel="noopener"
-                               class="px-2.5 py-1 rounded-lg bg-walnut hover:bg-ink text-paper font-semibold text-[11px] transition shrink-0">Bekijk bak</a>
-                        `}
-                        <button type="button" data-followed-unfollow="${escapeHtml(item.uid)}"
-                            class="px-2.5 py-1 rounded-lg border border-walnut/30 text-walnut font-semibold text-[11px] hover:bg-walnut/10 transition cursor-pointer shrink-0">Ontvolgen</button>
+                        <div class="flex items-stretch gap-2">
+                            ${item.unshared ? '' : `
+                                <button type="button" data-action="compare-open" data-uid="${escapeHtml(item.uid)}"
+                                    class="flex-1 px-2 py-1.5 rounded-lg bg-paper border border-walnut/30 text-walnut font-semibold text-[11px] hover:bg-walnut/10 transition cursor-pointer whitespace-nowrap">Vergelijk</button>
+                                <a href="${escapeHtml(window.location.pathname)}?deel=${encodeURIComponent(item.uid)}" target="_blank" rel="noopener"
+                                   class="flex-1 px-2 py-1.5 rounded-lg bg-walnut hover:bg-ink text-paper font-semibold text-[11px] transition text-center whitespace-nowrap">Bekijk bak</a>
+                            `}
+                            <button type="button" data-followed-unfollow="${escapeHtml(item.uid)}"
+                                class="flex-1 px-2 py-1.5 rounded-lg border border-walnut/30 text-walnut font-semibold text-[11px] hover:bg-walnut/10 transition cursor-pointer whitespace-nowrap">Ontvolgen</button>
+                        </div>
                     </div>
                 `).join('')}
             `;
