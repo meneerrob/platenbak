@@ -1498,8 +1498,8 @@
             if (code.includes('invalid-email')) {
                 return 'Vul een geldig e-mailadres in.';
             }
-            if (code.includes('unauthorized-domain')) {
-                return 'Dit domein staat nog niet bij Geautoriseerde domeinen in Firebase Authentication.';
+            if (code.includes('unauthorized-domain') || code.includes('permission-denied-on-the-service')) {
+                return 'Inloggen wordt door Firebase geblokkeerd vanaf deze preview-omgeving (domein niet geautoriseerd of afgeschermd). Test het inloggen op je live GitHub Pages-domein of voeg het domein toe bij Authentication > Settings > Authorized domains in Firebase.';
             }
             return 'Inloggen mislukt. Controleer je gegevens en internetverbinding.';
         }
