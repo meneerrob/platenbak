@@ -342,6 +342,7 @@
         <section id="follow-bar" class="hidden mb-4 p-3 rounded-2xl bg-cardboard border border-walnut/20 flex flex-wrap items-center justify-between gap-2.5">
             <p id="follow-bar-text" class="text-sm text-ink min-w-0"></p>
             <div class="flex items-center gap-2 shrink-0">
+                <button id="compare-bar-btn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer">Vergelijk met mijn bak</button>
                 <button id="follow-bar-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-burnt hover:bg-[#c24d2b] text-paper font-semibold text-xs transition cursor-pointer"></button>
                 <button id="unfollow-bar-btn" type="button" class="hidden px-3 py-1.5 rounded-xl border border-walnut/30 text-walnut font-semibold text-xs hover:bg-walnut/10 transition cursor-pointer">Ontvolgen</button>
             </div>
@@ -827,6 +828,26 @@
                 </button>
             </div>
             <div id="follow-modal-body" class="p-5 sm:p-6 overflow-y-auto flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 5: VERGELIJK MIJN BAK MET EEN GEVOLGDE BAK                      -->
+    <!-- ===================================================================== -->
+    <div id="compare-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
+        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 id="compare-modal-title" class="font-serif text-xl font-bold text-ink truncate">Vergelijken</h2>
+                    <p class="text-xs text-walnut mt-0.5">Jouw bak naast die van een vriend</p>
+                </div>
+                <button id="close-compare-modal" type="button" aria-label="Sluiten" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="compare-modal-body" class="p-5 sm:p-6 overflow-y-auto flex-1"></div>
         </div>
     </div>
 
@@ -1822,6 +1843,8 @@
 
             bar.classList.remove('hidden');
             text.textContent = `Je bekijkt de platenbak van ${cloudState.sharedOwnerName || 'een vriend'} (alleen lezen).`;
+            const compareBtn = document.getElementById('compare-bar-btn');
+            if (compareBtn) compareBtn.classList.toggle('hidden', !cloudState.user);
 
             if (!cloudState.user) {
                 btn.textContent = 'Log in om te volgen';
@@ -1855,12 +1878,14 @@
             box.innerHTML = `
                 <p class="text-[11px] font-mono uppercase tracking-wider text-walnut/80">Je volgt (${list.length})</p>
                 ${list.map(item => `
-                    <div class="flex items-center gap-2 p-2 bg-paper border border-walnut/15 rounded-xl">
-                        <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 p-2 bg-paper border border-walnut/15 rounded-xl">
+                        <div class="flex-1 min-w-[110px]">
                             <p class="text-xs font-bold text-ink truncate">${escapeHtml(item.name)}</p>
                             ${item.unshared ? '<p class="text-[10px] font-mono text-walnut/70">Deelt zijn bak niet meer</p>' : ''}
                         </div>
                         ${item.unshared ? '' : `
+                            <button type="button" data-action="compare-open" data-uid="${escapeHtml(item.uid)}"
+                                class="px-2.5 py-1 rounded-lg bg-paper border border-walnut/30 text-walnut font-semibold text-[11px] hover:bg-walnut/10 transition cursor-pointer shrink-0">Vergelijk</button>
                             <a href="${escapeHtml(window.location.pathname)}?deel=${encodeURIComponent(item.uid)}" target="_blank" rel="noopener"
                                class="px-2.5 py-1 rounded-lg bg-walnut hover:bg-ink text-paper font-semibold text-[11px] transition shrink-0">Bekijk bak</a>
                         `}
@@ -2175,7 +2200,19 @@
             });
             document.getElementById('close-follow-modal').addEventListener('click', closeFollowModal);
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closeFollowModal();
+                if (e.key === 'Escape') {
+                    closeFollowModal();
+                    closeCompareModal();
+                }
+            });
+
+            const compareModal = document.getElementById('compare-modal');
+            compareModal.addEventListener('click', (e) => {
+                if (e.target === compareModal) closeCompareModal();
+            });
+            document.getElementById('close-compare-modal').addEventListener('click', closeCompareModal);
+            document.getElementById('compare-bar-btn').addEventListener('click', () => {
+                openCompareModal(cloudState.sharedViewUid);
             });
 
             document.getElementById('privacy-share-toggle').addEventListener('change', handlePrivacyToggle);
@@ -2211,6 +2248,141 @@
             document.getElementById('unfollow-bar-btn').addEventListener('click', async () => {
                 await unfollowUser(cloudState.sharedViewUid);
             });
+        }
+
+        // =====================================================================
+        // VERGELIJKEN: WAT ZOEKEN / HEBBEN JULLIE BEIDEN
+        // =====================================================================
+        function compareKey(rec) {
+            const norm = (text) => {
+                const raw = String(text || '');
+                const cleaned = raw.toLowerCase()
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+                    .replace(/\s+-\s+.*$/, ' ')
+                    .replace(/[^a-z0-9]+/g, '');
+                return cleaned || raw.toLowerCase().trim();
+            };
+            return norm(rec.artist) + '|' + norm(rec.album);
+        }
+
+        function computeCompare(ownRecords, friendRecords) {
+            const ownMap = new Map();
+            ownRecords.forEach(r => {
+                const k = compareKey(r);
+                if (!ownMap.has(k)) ownMap.set(k, r);
+            });
+            const result = { bothWant: [], friendHasIWant: [], iHaveFriendWants: [], bothHave: [] };
+            const seen = new Set();
+            friendRecords.forEach(f => {
+                const k = compareKey(f);
+                if (seen.has(k)) return;
+                seen.add(k);
+                const mine = ownMap.get(k);
+                if (!mine) return;
+                const friendWants = isWantedRecord(f);
+                const friendHas = Boolean(f.purchased);
+                const iWant = isWantedRecord(mine);
+                const iHave = Boolean(mine.purchased);
+                if (friendWants && iWant) result.bothWant.push(mine);
+                else if (friendHas && iWant) result.friendHasIWant.push(mine);
+                else if (iHave && friendWants) result.iHaveFriendWants.push(mine);
+                else if (friendHas && iHave) result.bothHave.push(mine);
+            });
+            return result;
+        }
+
+        async function loadOwnRecordsForCompare() {
+            if (!cloudState.sharedViewUid) return state.records;
+            const { doc, getDoc } = cloudState.firestoreApi;
+            const snap = await getDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'wishlist', 'data'));
+            if (!snap.exists() || !Array.isArray(snap.data().records)) return [];
+            return snap.data().records.map(normalizeImportedRecord).filter(Boolean);
+        }
+
+        async function loadFriendRecordsForCompare(uid) {
+            if (cloudState.sharedViewUid === uid) {
+                return { name: cloudState.sharedOwnerName || 'Vriend', records: state.records };
+            }
+            const { doc, getDoc } = cloudState.firestoreApi;
+            const snap = await getDoc(doc(cloudState.db, 'shared_wishlists', uid));
+            if (!snap.exists() || !Array.isArray(snap.data().records)) {
+                throw new Error('niet gedeeld');
+            }
+            return {
+                name: String(snap.data().ownerName || 'Vriend').slice(0, 60),
+                records: snap.data().records.map(normalizeImportedRecord).filter(Boolean)
+            };
+        }
+
+        function compareRowHtml(rec) {
+            const art = escapeHtml(sanitizeImageUrl(rec.artwork));
+            const year = rec.releaseYear || extractYear(rec.releaseDate);
+            return `
+                <div class="flex items-center gap-3 p-2.5 bg-cardboard/60 border border-walnut/15 rounded-2xl">
+                    <div class="w-12 h-12 rounded-lg overflow-hidden bg-vinyl shrink-0">
+                        <img src="${art}" alt="" loading="lazy" onerror="this.onerror=null;this.src=FALLBACK_COVER" class="w-full h-full object-contain">
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs sm:text-sm font-bold text-ink truncate">${escapeHtml(rec.artist)}</p>
+                        <p class="font-serif text-sm text-walnut truncate">${escapeHtml(rec.album)}${year ? ` <span class="font-mono text-[11px] text-walnut/70">(${escapeHtml(year)})</span>` : ''}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCompareBody(name, ownCount, friendCount, cmp) {
+            const safeName = escapeHtml(name);
+            const section = (title, hint, list) => list.length === 0 ? '' : `
+                <div class="mb-5">
+                    <h4 class="font-mono text-xs font-bold uppercase tracking-wider text-walnut">${title} (${list.length})</h4>
+                    <p class="text-[11px] text-walnut/75 mb-2">${hint}</p>
+                    <div class="space-y-2">${list.map(compareRowHtml).join('')}</div>
+                </div>
+            `;
+            const total = cmp.bothWant.length + cmp.friendHasIWant.length + cmp.iHaveFriendWants.length + cmp.bothHave.length;
+            const html =
+                section('Jullie zoeken allebei', 'Samen op zoek, of tip elkaar als je ze ergens ziet.', cmp.bothWant) +
+                section(`${safeName} heeft, jij zoekt`, 'Misschien kun je ze lenen of vragen waar hij ze kocht.', cmp.friendHasIWant) +
+                section(`Jij hebt, ${safeName} zoekt`, 'Een goed cadeau-idee, of je kunt ze uitlenen.', cmp.iHaveFriendWants) +
+                section('Jullie hebben allebei', 'Dezelfde smaak.', cmp.bothHave);
+
+            return `
+                <p class="text-xs text-walnut mb-4">Jouw bak: <strong>${ownCount}</strong> platen &bull; ${safeName}: <strong>${friendCount}</strong> platen &bull; in beide bakken: <strong>${total}</strong></p>
+                ${html || '<p class="text-sm text-walnut/80 italic text-center py-6">Geen overlap gevonden: jullie hebben nog geen platen gemeen.</p>'}
+                <p class="text-[11px] text-walnut/60 pt-2 border-t border-walnut/15">Platen worden gelijkgesteld op artiest en albumtitel. Geleende platen tellen niet mee.</p>
+            `;
+        }
+
+        function closeCompareModal() {
+            document.getElementById('compare-modal').classList.add('hidden');
+        }
+
+        async function openCompareModal(friendUid) {
+            if (!cloudState.user || !cloudState.db || !cloudState.firestoreApi) {
+                showToast('Log eerst in om te vergelijken.', 'info');
+                return;
+            }
+            if (!isValidUid(friendUid) || friendUid === cloudState.user.uid) return;
+
+            const modal = document.getElementById('compare-modal');
+            const body = document.getElementById('compare-modal-body');
+            document.getElementById('auth-modal').classList.add('hidden');
+            document.getElementById('compare-modal-title').textContent = 'Vergelijken';
+            body.innerHTML = '<p class="text-sm text-walnut text-center py-10">Bakken vergelijken...</p>';
+            modal.classList.remove('hidden');
+
+            try {
+                const [own, friend] = await Promise.all([
+                    loadOwnRecordsForCompare(),
+                    loadFriendRecordsForCompare(friendUid)
+                ]);
+                document.getElementById('compare-modal-title').textContent = `Jij en ${friend.name}`;
+                body.innerHTML = renderCompareBody(friend.name, own.length, friend.records.length, computeCompare(own, friend.records));
+            } catch (err) {
+                console.warn('Vergelijken mislukt:', err);
+                body.innerHTML = '<p class="text-sm text-burnt text-center py-10">Vergelijken is niet gelukt. Deze bak wordt misschien niet (meer) gedeeld.</p>';
+            }
         }
 
         function copyShareLink() {
@@ -3306,7 +3478,14 @@
             'confirm-add-preview': (el) => confirmAddFromPreview(Number(el.dataset.idx), el),
             'back-to-results': () => backToSearchResults(),
             'feedback-toggle-read': (el) => toggleFeedbackRead(el.dataset.id, el.dataset.read === 'true'),
-            'feedback-delete': (el) => deleteFeedbackItem(el.dataset.id)
+            'feedback-delete': (el) => deleteFeedbackItem(el.dataset.id),
+            'toggle-shop-menu': (el) => {
+                const menu = document.getElementById('shop-menu');
+                if (!menu) return;
+                const isOpen = menu.classList.toggle('hidden') === false;
+                el.setAttribute('aria-expanded', String(isOpen));
+            },
+            'compare-open': (el) => openCompareModal(el.dataset.uid)
         };
 
         function bindActionDelegation() {
@@ -3487,10 +3666,29 @@
             }).join('');
         }
 
+        // Zoektekst voor winkels: haalt "(Remastered 2013)", "[Deluxe]" en " - ondertitel" weg
+        function cleanSearchText(text) {
+            return String(text || '')
+                .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+                .replace(/\s+-\s+.*$/, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function getSearchQuery(record) {
+            const rawArtist = String(record && record.artist ? record.artist : '').trim();
+            const rawAlbum = String(record && record.album ? record.album : '').trim();
+            const artist = cleanSearchText(rawArtist) || rawArtist;
+            const album = cleanSearchText(rawAlbum) || rawAlbum;
+            return `${artist} ${album}`.trim();
+        }
+
+        function plusEncode(text) {
+            return encodeURIComponent(text).replace(/%20/g, '+');
+        }
+
         function buildVintedVinylUrl(record) {
-            const artist = String(record && record.artist ? record.artist : '').trim();
-            const album = String(record && record.album ? record.album : '').trim();
-            const query = `${artist} ${album}`.trim();
+            const query = getSearchQuery(record);
             const params = new URLSearchParams();
             params.append('catalog[]', '3041');
             if (query) {
@@ -3498,6 +3696,19 @@
             }
             return `https://www.vinted.nl/catalog?${params.toString()}`;
         }
+
+        function buildSpotifyUrl(record) {
+            return `https://open.spotify.com/search/${encodeURIComponent(getSearchQuery(record))}`;
+        }
+
+        // Winkels in het "Nu kopen"-menu. Alleen zoeklinks: er worden geen prijzen of voorraad opgehaald.
+        const BUY_SHOPS = [
+            { name: 'Platomania', url: (q) => `https://www.platomania.nl/search/results/?q=${plusEncode(q)}` },
+            { name: 'Vinted', url: (q, rec) => buildVintedVinylUrl(rec) },
+            { name: 'Discogs', url: (q) => `https://www.discogs.com/search/?q=${plusEncode(q)}&type=release&format_exact=Vinyl` },
+            { name: 'bol.com', url: (q) => `https://www.bol.com/nl/nl/s/?searchtext=${plusEncode(q + ' lp vinyl')}` },
+            { name: 'Marktplaats', url: (q) => `https://www.marktplaats.nl/q/${plusEncode(q + ' lp')}/` }
+        ];
 
         function openDetailModal(recordId) {
             const record = state.records.find(r => r.id === recordId);
@@ -3524,8 +3735,16 @@
             const hasAnyPreview = tracks.some(t => Boolean(sanitizeAudioUrl(t.previewUrl || '')));
             const isSharedView = Boolean(cloudState.sharedViewUid);
             const vintedUrl = escapeHtml(buildVintedVinylUrl(record));
-            const vintedLabel = record.purchased ? 'Verkoop op Vinted' : 'Koop op Vinted';
-            const showVintedBtn = !isSharedView || !record.purchased;
+            const spotifyUrl = escapeHtml(buildSpotifyUrl(record));
+            const shopQuery = getSearchQuery(record);
+            const showBuyMenu = !record.purchased;
+            const showSellBtn = !isSharedView && Boolean(record.purchased);
+            const shopLinksHtml = BUY_SHOPS.map(shop => `
+                <a href="${escapeHtml(shop.url(shopQuery, record))}" target="_blank" rel="noopener noreferrer"
+                   class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-paper hover:bg-mustard/25 border border-walnut/15 text-xs font-bold text-ink transition">
+                    <span>${shop.name}</span><span class="text-walnut/60" aria-hidden="true">&nearr;</span>
+                </a>
+            `).join('');
 
             const tracksHtml = tracks.length > 0
                 ? tracks.map((t, idx) => {
@@ -3596,16 +3815,41 @@
                                     ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
                                 </button>
                             ` : ''}
-                            ${showVintedBtn ? `
-                                <a 
+                            ${showBuyMenu ? `
+                                <div>
+                                    <button
+                                        type="button"
+                                        data-action="toggle-shop-menu"
+                                        aria-expanded="false"
+                                        aria-controls="shop-menu"
+                                        class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#007782] hover:bg-[#005F68] active:scale-[0.99] transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                    >
+                                        <span>Nu kopen</span>
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div id="shop-menu" class="hidden mt-1.5 rounded-xl bg-cardboard/70 border border-walnut/20 p-1.5 space-y-1">
+                                        ${shopLinksHtml}
+                                    </div>
+                                </div>
+                            ` : ''}
+                            ${showSellBtn ? `
+                                <a
                                     href="${vintedUrl}"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#007782] hover:bg-[#005F68] active:scale-[0.99] transition shadow-xs text-center block"
                                 >
-                                    ${vintedLabel}
+                                    Verkoop op Vinted
                                 </a>
                             ` : ''}
+                            <a
+                                href="${spotifyUrl}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="w-full py-2 px-4 rounded-xl text-xs font-bold text-ink bg-paper hover:bg-mustard/25 border border-walnut/25 transition text-center block"
+                            >
+                                &#9835; Luister op Spotify
+                            </a>
                             ${!isSharedView ? `
                                 <button 
                                     type="button"
