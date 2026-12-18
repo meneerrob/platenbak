@@ -194,6 +194,33 @@
             .sleeve-square { width: calc(100% - 2.25rem); }
         }
 
+        /* Detailvenster: op de telefoon hoes, titel, knoppen, info onder elkaar;
+           vanaf 640px hoes + knoppen links en titel + info rechts. */
+        .detail-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "cover" "head" "actions" "info";
+            gap: 1rem;
+        }
+        .detail-cover { grid-area: cover; width: 11rem; justify-self: center; }
+        .detail-head { grid-area: head; text-align: center; min-width: 0; }
+        .detail-actions { grid-area: actions; min-width: 0; }
+        .detail-info { grid-area: info; min-width: 0; }
+        .detail-head .detail-badges { justify-content: center; }
+        @media (min-width: 640px) {
+            .detail-layout {
+                grid-template-columns: 13.5rem minmax(0, 1fr);
+                grid-template-rows: auto auto 1fr;
+                grid-template-areas: "cover head" "cover info" "actions info";
+                column-gap: 1.5rem;
+                row-gap: 0.75rem;
+            }
+            .detail-cover { width: 13.5rem; }
+            .detail-head { text-align: left; }
+            .detail-head .detail-badges { justify-content: flex-start; }
+            .detail-actions { align-self: start; }
+        }
+
         .sleeve-wear {
             background: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 35%, rgba(0,0,0,0.16) 100%);
             pointer-events: none;
@@ -351,36 +378,41 @@
         <!-- Meldingen: wijzigingen van bakken die je volgt -->
         <section id="follow-updates" class="hidden mb-4 space-y-2.5"></section>
 
-        <!-- Bak-overzicht & Filter-controls -->
-        <section class="bg-cardboard border border-walnut/20 rounded-2xl p-3 sm:p-4 mb-5 shadow-xs">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Bak-overzicht & Filter-controls (compact: maximaal twee regels op de telefoon) -->
+        <section class="bg-cardboard border border-walnut/20 rounded-2xl p-2 sm:p-3 mb-4 shadow-xs">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
 
-                <!-- Status Tabs (Alles / Gezocht / Gekocht / Geleend) -->
-                <div class="flex items-center gap-1.5 bg-paper/70 p-1 rounded-xl border border-walnut/15 self-start overflow-x-auto max-w-full no-scrollbar">
-                    <button type="button" data-status="all" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
-                        Alles (<span id="count-all">0</span>)
+                <!-- Status: segmentknop met vier even brede vakken, aantal klein onder het woord -->
+                <div class="grid grid-cols-4 gap-1 bg-paper/70 p-1 rounded-xl border border-walnut/15 w-full lg:w-auto lg:min-w-[380px]" role="tablist" aria-label="Status">
+                    <button type="button" data-status="all" class="status-tab">
+                        <span class="block leading-tight">Alles</span>
+                        <span id="count-all" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
                     </button>
-                    <button type="button" data-status="wanted" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
-                        Gezocht (<span id="count-wanted">0</span>)
+                    <button type="button" data-status="wanted" class="status-tab">
+                        <span class="block leading-tight">Gezocht</span>
+                        <span id="count-wanted" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
                     </button>
-                    <button type="button" data-status="purchased" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
-                        Gekocht (<span id="count-purchased">0</span>)
+                    <button type="button" data-status="purchased" class="status-tab">
+                        <span class="block leading-tight">Gekocht</span>
+                        <span id="count-purchased" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
                     </button>
-                    <button type="button" data-status="borrowed" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
-                        Geleend (<span id="count-borrowed">0</span>)
+                    <button type="button" data-status="borrowed" class="status-tab">
+                        <span class="block leading-tight">Geleend</span>
+                        <span id="count-borrowed" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
                     </button>
                 </div>
 
-                <!-- Zoeken binnen eigen bak + Weergave-toggle + Handmatig toevoegen -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="relative flex-1 sm:w-52 min-w-[140px]">
+                <!-- Filter in eigen bak + sorteren + weergave + handmatig toevoegen -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <div class="relative flex-1 min-w-0 lg:w-52">
                         <svg class="w-4 h-4 text-walnut/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
                         </svg>
                         <input
                             type="text"
                             id="local-filter-input"
-                            placeholder="Filter in eigen bak..."
+                            placeholder="Filter je bak..."
+                            aria-label="Filter in eigen bak"
                             class="w-full pl-9 pr-8 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
                         >
                         <button
@@ -394,6 +426,23 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/>
                             </svg>
                         </button>
+                    </div>
+
+                    <!-- Sorteren: icoon met een onzichtbare keuzelijst erover, zodat de telefoon zijn eigen kiezer toont -->
+                    <div class="relative shrink-0" title="Sorteren">
+                        <span class="flex items-center justify-center w-9 h-9 bg-paper border border-walnut/25 rounded-xl text-walnut" aria-hidden="true">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h12M3 12h8M3 17h4M17 4v16m0 0l-3-3m3 3l3-3"/>
+                            </svg>
+                        </span>
+                        <span id="sort-active-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-burnt border-2 border-cardboard" aria-hidden="true"></span>
+                        <select id="sort-select" aria-label="Sorteren" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base">
+                            <option value="newest">Nieuw toegevoegd</option>
+                            <option value="artist">Artiest (A–Z)</option>
+                            <option value="album">Albumtitel (A–Z)</option>
+                            <option value="year_desc">Releasejaar (Nieuw–Oud)</option>
+                            <option value="year_asc">Releasejaar (Oud–Nieuw)</option>
+                        </select>
                     </div>
 
                     <!-- Weergave-toggle (Hoezen-grid vs. Compacte lijst) -->
@@ -411,26 +460,12 @@
                     </div>
 
                     <!-- Handmatig toevoegen knop (verborgen in alleen-lezen modus) -->
-                    <button id="open-manual-btn" type="button" title="Handmatig een LP toevoegen" class="px-2.5 sm:px-3 py-1.5 bg-paper hover:bg-mustard/20 border border-walnut/30 text-walnut font-semibold text-xs sm:text-sm rounded-xl transition flex items-center gap-1 cursor-pointer">
+                    <button id="open-manual-btn" type="button" title="Handmatig een LP toevoegen" aria-label="Handmatig een LP toevoegen" class="px-2.5 sm:px-3 py-1.5 bg-paper hover:bg-mustard/20 border border-walnut/30 text-walnut font-semibold text-xs sm:text-sm rounded-xl transition flex items-center gap-1 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                         </svg>
                         <span class="hidden sm:inline">Handmatig</span>
                     </button>
-                </div>
-            </div>
-
-            <!-- Compacte Sortering -->
-            <div class="mt-3 pt-3 border-t border-walnut/15 flex flex-wrap items-center justify-end gap-2.5">
-                <div class="flex items-center justify-end gap-2">
-                    <label for="sort-select" class="text-xs font-mono text-walnut/80 uppercase">Sorteer:</label>
-                    <select id="sort-select" class="bg-paper border border-walnut/25 rounded-lg px-2.5 py-1 text-base sm:text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mustard cursor-pointer">
-                        <option value="newest">Nieuw toegevoegd</option>
-                        <option value="artist">Artiest (A–Z)</option>
-                        <option value="album">Albumtitel (A–Z)</option>
-                        <option value="year_desc">Releasejaar (Nieuw–Oud)</option>
-                        <option value="year_asc">Releasejaar (Oud–Nieuw)</option>
-                    </select>
                 </div>
             </div>
         </section>
@@ -462,7 +497,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18 (volle kleur, eigen bevestigingsvenster, kleinere opslag)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18b (compacte werkbalk, statusschakelaar, nieuwe detailindeling)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -3166,8 +3201,8 @@
                 : `<p class="text-sm text-walnut/75 italic py-4 text-center">Geen tracklist beschikbaar voor deze uitgave.</p>`;
 
             body.innerHTML = `
-                <div class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-                    <div class="w-44 sm:w-48 shrink-0">
+                <div class="detail-layout">
+                    <div class="detail-cover">
                         <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
                             <img 
                                 src="${safeArtwork}" 
@@ -3183,8 +3218,27 @@
                                 </div>
                             ` : ''}
                         </div>
+                    </div>
 
-                        <div class="w-full mt-4 flex flex-col gap-2">
+                    <div class="detail-head">
+                        <p class="text-base sm:text-lg font-bold text-ink">${safeArtist}</p>
+                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
+                        <div class="detail-badges flex flex-wrap items-center gap-2 mt-2">
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
+                                ${genre}
+                            </span>
+                            ${lpFormat ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
+                                    ${escapeHtml(lpFormat)}
+                                </span>
+                            ` : ''}
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cardboard border border-walnut/20 text-walnut font-bold">
+                                Voorbeeld
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="detail-actions flex flex-col gap-2">
                             ${!cloudState.sharedViewUid ? `
                                 <button 
                                     type="button"
@@ -3202,27 +3256,9 @@
                                 &larr; Terug naar zoekresultaten
                             </button>
                         </div>
-                    </div>
 
-                    <div class="flex-1 w-full min-w-0">
-                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
-                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
-                                ${genre}
-                            </span>
-                            ${lpFormat ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
-                                    ${escapeHtml(lpFormat)}
-                                </span>
-                            ` : ''}
-                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cardboard border border-walnut/20 text-walnut font-bold">
-                                Voorbeeld
-                            </span>
-                        </div>
-
-                        <p class="text-base sm:text-lg font-bold text-ink mt-1">${safeArtist}</p>
-                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
-
-                        <div class="mt-3 p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="detail-info">
+                        <div class="p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
                             <div>
                                 <span class="block font-mono text-[10px] uppercase tracking-wider text-walnut/70">Release</span>
                                 <span class="font-semibold text-ink">${escapeHtml(fullDate || 'Onbekend')}</span>
@@ -3352,6 +3388,33 @@
                     ? `"${record.album}" gemarkeerd als gekocht!`
                     : `"${record.album}" teruggezet naar gezocht.`
             );
+        }
+
+        // Zet een plaat op Gezocht, Gekocht of Geleend vanuit de schakelaar in de details.
+        async function setRecordStatus(recordId, status) {
+            if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
+            const record = state.records.find(r => r.id === recordId);
+            if (!record || !['wanted', 'purchased', 'borrowed'].includes(status)) return;
+            const current = record.purchased ? 'purchased' : (record.borrowed ? 'borrowed' : 'wanted');
+            if (current === status) return;
+
+            record.purchased = status === 'purchased';
+            record.borrowed = status === 'borrowed';
+            if (!record.borrowed) record.borrowedFrom = '';
+
+            const scroller = document.getElementById('detail-modal-body');
+            const scrollTop = scroller ? scroller.scrollTop : 0;
+            render();
+            openDetailModal(recordId);
+            if (scroller) scroller.scrollTop = scrollTop;
+            await saveRecords();
+
+            const messages = {
+                wanted: `"${record.album}" staat weer op gezocht.`,
+                purchased: `"${record.album}" gemarkeerd als gekocht!`,
+                borrowed: `"${record.album}" gemarkeerd als geleend. Van wie, vul je in via bewerken.`
+            };
+            showToast(messages[status]);
         }
 
         async function deleteRecord(recordId, closeDetailAfter = false) {
@@ -3623,6 +3686,7 @@
         const UI_ACTIONS = {
             'open-detail': (el) => openDetailModal(el.dataset.id),
             'toggle-purchased': (el) => togglePurchased(el.dataset.id, true),
+            'set-status': (el) => setRecordStatus(el.dataset.id, el.dataset.status),
             'edit-record': (el) => openEditRecordModal(el.dataset.id),
             'delete-record': (el) => deleteRecord(el.dataset.id, true),
             'toggle-track': (el) => toggleTrackPreview(el.dataset.scope, Number(el.dataset.idx), el.dataset.url || ''),
@@ -3675,9 +3739,16 @@
             document.querySelectorAll('.status-tab').forEach(btn => {
                 const isActive = btn.getAttribute('data-status') === state.statusFilter;
                 btn.className = isActive
-                    ? 'status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-walnut text-paper shadow-xs transition cursor-pointer whitespace-nowrap'
-                    : 'status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-walnut hover:bg-walnut/10 transition cursor-pointer whitespace-nowrap';
+                    ? 'status-tab min-w-0 px-1 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-center bg-walnut text-paper shadow-xs transition cursor-pointer'
+                    : 'status-tab min-w-0 px-1 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-center text-walnut hover:bg-walnut/10 transition cursor-pointer';
+                btn.setAttribute('role', 'tab');
+                btn.setAttribute('aria-selected', String(isActive));
+                const countEl = btn.querySelector('.status-count');
+                if (countEl) countEl.classList.toggle('opacity-75', isActive);
+                if (countEl) countEl.classList.toggle('text-walnut/70', !isActive);
             });
+            const sortDot = document.getElementById('sort-active-dot');
+            if (sortDot) sortDot.classList.toggle('hidden', state.sortBy === 'newest');
 
             const gridBtn = document.getElementById('view-grid-btn');
             const listBtn = document.getElementById('view-list-btn');
@@ -3949,9 +4020,25 @@
                 }).join('')
                 : `<p class="text-sm text-walnut/75 italic py-4 text-center">${tracksLoading ? 'Tracklist ophalen...' : 'Geen tracklist beschikbaar voor deze uitgave.'}</p>`;
 
+            const statusOptions = [
+                { key: 'wanted', label: 'Gezocht', active: 'bg-[#B83A1A] text-paper' },
+                { key: 'purchased', label: 'Gekocht', active: 'bg-olive text-paper' },
+                { key: 'borrowed', label: 'Geleend', active: 'bg-mustard text-ink' }
+            ];
+            const currentStatus = record.purchased ? 'purchased' : (record.borrowed ? 'borrowed' : 'wanted');
+            const statusSwitchHtml = statusOptions.map(opt => {
+                const isActive = opt.key === currentStatus;
+                return `
+                    <button type="button" data-action="set-status" data-id="${safeId}" data-status="${opt.key}" role="radio" aria-checked="${isActive}"
+                        class="py-2 px-0.5 rounded-lg text-xs font-bold transition ${isActive ? opt.active + ' shadow-xs cursor-default' : 'text-walnut hover:bg-walnut/10 cursor-pointer'}">
+                        ${opt.label}
+                    </button>
+                `;
+            }).join('');
+
             body.innerHTML = `
-                <div class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-                    <div class="w-44 sm:w-48 shrink-0">
+                <div class="detail-layout">
+                    <div class="detail-cover">
                         <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
                             <img 
                                 src="${safeArtwork}" 
@@ -3967,22 +4054,40 @@
                                 </div>
                             ` : ''}
                         </div>
+                    </div>
 
-                        <div class="w-full mt-4 flex flex-col gap-2">
-                            ${!isSharedView ? `
-                                <button 
-                                    type="button"
-                                    data-action="toggle-purchased" data-id="${safeId}"
-                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
-                                        record.purchased
-                                            ? 'bg-olive text-paper hover:bg-olive/90'
-                                            : 'bg-burnt text-paper hover:bg-[#c24d2b]'
-                                    }"
-                                >
-                                    ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
-                                </button>
+                    <div class="detail-head">
+                        <p class="text-base sm:text-lg font-bold text-ink">${safeArtist}</p>
+                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
+                        <div class="detail-badges flex flex-wrap items-center gap-2 mt-2">
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
+                                ${genre}
+                            </span>
+                            ${lpFormat ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
+                                    ${escapeHtml(lpFormat)}
+                                </span>
                             ` : ''}
-                            ${showBuyMenu ? `
+                            ${record.purchased && isSharedView ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-olive/20 text-olive font-bold">
+                                    In bezit
+                                </span>
+                            ` : ''}
+                            ${isBorrowed ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-burnt/15 text-burnt font-bold">
+                                    Geleend${borrowedFrom ? ` • ${borrowedFrom}` : ''}
+                                </span>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <div class="detail-actions flex flex-col gap-2">
+                        ${!isSharedView ? `
+                            <div class="grid grid-cols-3 gap-1 p-1 bg-cardboard/70 border border-walnut/20 rounded-xl" role="radiogroup" aria-label="Status van deze plaat">
+                                ${statusSwitchHtml}
+                            </div>
+                        ` : ''}
+                        ${showBuyMenu ? `
                                 <div>
                                     <button
                                         type="button"
@@ -3999,7 +4104,7 @@
                                     </div>
                                 </div>
                             ` : ''}
-                            ${showSellBtn ? `
+                        ${showSellBtn ? `
                                 <a
                                     href="${vintedUrl}"
                                     target="_blank"
@@ -4009,7 +4114,7 @@
                                     Verkoop op Vinted
                                 </a>
                             ` : ''}
-                            <a
+                        <a
                                 href="${spotifyUrl}"
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -4017,35 +4122,10 @@
                             >
                                 &#9835; Luister op Spotify
                             </a>
-                        </div>
                     </div>
 
-                    <div class="flex-1 w-full min-w-0">
-                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
-                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
-                                ${genre}
-                            </span>
-                            ${lpFormat ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
-                                    ${escapeHtml(lpFormat)}
-                                </span>
-                            ` : ''}
-                            ${record.purchased ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-olive/20 text-olive font-bold">
-                                    In bezit
-                                </span>
-                            ` : ''}
-                            ${isBorrowed ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-burnt/15 text-burnt font-bold">
-                                    Geleend${borrowedFrom ? ` • ${borrowedFrom}` : ''}
-                                </span>
-                            ` : ''}
-                        </div>
-
-                        <p class="text-base sm:text-lg font-bold text-ink mt-1">${safeArtist}</p>
-                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
-
-                        <div class="mt-3 p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="detail-info">
+                        <div class="p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
                             <div>
                                 <span class="block font-mono text-[10px] uppercase tracking-wider text-walnut/70">Release</span>
                                 <span class="font-semibold text-ink">${escapeHtml(fullDate || 'Onbekend')}</span>
