@@ -462,7 +462,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18 (kleinere opslag: previews en gedeelde tracklists op aanvraag)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18 (volle kleur, eigen bevestigingsvenster, kleinere opslag)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -869,6 +869,16 @@
     <!-- ===================================================================== -->
     <!-- TOAST NOTIFICATIE (MET ONDERSTEUNING VOOR ONGEDAAN MAKEN / UNDO)       -->
     <!-- ===================================================================== -->
+    <!-- ===================================================================== -->
+    <!-- BEVESTIGINGSVENSTER (VERVANGT DE GRIJZE confirm() VAN DE BROWSER)    -->
+    <!-- ===================================================================== -->
+    <div id="app-dialog" class="fixed inset-0 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4" style="z-index: 55;" role="alertdialog" aria-modal="true" aria-labelledby="app-dialog-title" aria-describedby="app-dialog-message">
+        <div class="w-full max-w-sm bg-paper border border-walnut/20 rounded-3xl shadow-2xl p-5 sm:p-6">
+            <h2 id="app-dialog-title" class="font-serif text-xl font-bold text-ink leading-snug"></h2>
+            <p id="app-dialog-message" class="mt-2 text-sm text-walnut leading-relaxed whitespace-pre-line"></p>
+            <div id="app-dialog-buttons" class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2"></div>
+        </div>
+    </div>
     <div id="toast-container" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex flex-col items-end gap-2 pointer-events-none"></div>
 
     <!-- ===================================================================== -->
@@ -1063,6 +1073,7 @@
             bindEvents();
             bindFollowEvents();
             bindActionDelegation();
+            bindAppDialog();
             initAudioPlayer();
             setFeedbackRating(5);
             setAccountTab('share');
@@ -2061,7 +2072,12 @@
             const known = cloudState.followUpdates[targetUid]
                 || cloudState.followedList.find(x => x.uid === targetUid);
             const name = (known && known.name) || cloudState.sharedOwnerName || 'deze bak';
-            if (!skipConfirm && !confirm(`Wil je de platenbak van ${name} niet meer volgen?`)) return false;
+            if (!skipConfirm && !(await appConfirm(
+                'Niet meer volgen?',
+                `Je ziet dan geen wijzigingen meer in de platenbak van ${name}.`,
+                'Ontvolgen',
+                true
+            ))) return false;
             try {
                 const { doc, deleteDoc } = cloudState.firestoreApi;
                 await deleteDoc(doc(cloudState.db, 'users', cloudState.user.uid, 'following', targetUid));
@@ -3344,16 +3360,24 @@
             if (index === -1) return;
 
             const removed = state.records[index];
-            const confirmed = confirm(`Weet u dit zeker? Wil je "${removed.album}" van ${removed.artist} verwijderen uit je platenbak?`);
+            const confirmed = await appConfirm(
+                'Plaat verwijderen?',
+                `"${removed.album}" van ${removed.artist} wordt uit je platenbak gehaald.`,
+                'Verwijderen',
+                true
+            );
             if (!confirmed) return;
+            // De lijst kan veranderd zijn terwijl het venster openstond.
+            const currentIndex = state.records.findIndex(r => r.id === recordId);
+            if (currentIndex === -1) return;
 
-            lastDeletedBackup = { record: removed, index };
+            lastDeletedBackup = { record: removed, index: currentIndex };
 
             if (state.playingRecordId === recordId) {
                 stopAudioPreview();
             }
 
-            state.records.splice(index, 1);
+            state.records.splice(currentIndex, 1);
             await saveRecords();
             render();
 
@@ -3462,13 +3486,24 @@
                     return;
                 }
 
-                const mergeOk = confirm(
-                    `Het bestand bevat ${validItems.length} platen, waarvan ${newItems.length} nieuw.\n\n` +
-                    `OK = nieuwe platen toevoegen aan je huidige bak (${state.records.length}).\n` +
-                    `Annuleren = kies zelf of je alles wilt vervangen.`
-                );
+                const choice = await showAppDialog({
+                    title: 'Back-up herstellen',
+                    message: `Het bestand bevat ${validItems.length} platen, waarvan ${newItems.length} nieuw.\n\n` +
+                        `Wil je de nieuwe platen toevoegen aan je huidige bak (${state.records.length} platen), ` +
+                        `of je hele bak vervangen door het bestand?`,
+                    buttons: [
+                        { label: 'Annuleren', value: null, style: 'cancel' },
+                        { label: 'Alles vervangen', value: 'replace', style: 'secondary' },
+                        { label: 'Nieuwe toevoegen', value: 'merge', style: 'primary' }
+                    ]
+                });
 
-                if (mergeOk) {
+                if (!choice) {
+                    showToast('Import geannuleerd.', 'info');
+                    return;
+                }
+
+                if (choice === 'merge') {
                     if (newItems.length === 0) {
                         showToast('Alle platen uit het bestand staan al in je bak.', 'info');
                         return;
@@ -3480,9 +3515,12 @@
                     return;
                 }
 
-                const replaceOk = confirm(
-                    `Weet je zeker dat je je hele bak (${state.records.length} platen) wilt vervangen door de ${validItems.length} platen uit het bestand?\n\n` +
-                    `Dit wordt ook in de cloud en je deellink overschreven.`
+                const replaceOk = await appConfirm(
+                    'Hele bak vervangen?',
+                    `Je ${state.records.length} platen worden vervangen door de ${validItems.length} platen uit het bestand. ` +
+                    `Dit overschrijft ook je cloud-opslag en je deellink.`,
+                    'Vervangen',
+                    true
                 );
                 if (!replaceOk) {
                     showToast('Import geannuleerd.', 'info');
@@ -3686,7 +3724,7 @@
                                     src="${safeArtwork}" 
                                     alt="${safeAlbum}"
                                     onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                    class="w-full h-full object-contain ${record.purchased ? 'opacity-80 saturate-75' : ''}"
+                                    class="w-full h-full object-contain"
                                 >
                             </div>
 
@@ -3744,7 +3782,7 @@
                                     src="${safeArtwork}" 
                                     alt="${safeAlbum} - ${safeArtist}"
                                     onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                    class="w-full h-full object-contain ${record.purchased ? 'opacity-85 saturate-75' : ''}"
+                                    class="w-full h-full object-contain"
                                 >
                                 <div class="sleeve-wear absolute inset-0"></div>
 
@@ -4440,6 +4478,86 @@
                 .replace(/'/g, '&#039;');
         }
 
+        // Eigen bevestigingsvenster. Geeft een Promise met de value van de gekozen knop, of null bij annuleren.
+        let appDialogResolve = null;
+        let appDialogReturnFocus = null;
+
+        function closeAppDialog(value) {
+            const dialog = document.getElementById('app-dialog');
+            if (!dialog || dialog.classList.contains('hidden')) return;
+            dialog.classList.add('hidden');
+            const resolve = appDialogResolve;
+            appDialogResolve = null;
+            if (appDialogReturnFocus && typeof appDialogReturnFocus.focus === 'function') {
+                try { appDialogReturnFocus.focus(); } catch (e) { /* negeren */ }
+            }
+            appDialogReturnFocus = null;
+            if (resolve) resolve(value);
+        }
+
+        function showAppDialog({ title, message = '', buttons = [] }) {
+            const dialog = document.getElementById('app-dialog');
+            if (appDialogResolve) closeAppDialog(null);
+            document.getElementById('app-dialog-title').textContent = title || '';
+            document.getElementById('app-dialog-message').textContent = message;
+            const box = document.getElementById('app-dialog-buttons');
+            box.innerHTML = '';
+            const styles = {
+                primary: 'bg-burnt hover:bg-[#c24d2b] text-paper shadow-sm',
+                danger: 'bg-burnt hover:bg-[#c24d2b] text-paper shadow-sm',
+                secondary: 'bg-walnut hover:bg-ink text-paper',
+                cancel: 'border border-walnut/30 text-walnut hover:bg-walnut/10'
+            };
+            let focusTarget = null;
+            buttons.forEach(btnDef => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = btnDef.label;
+                btn.className = `px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-burnt focus-visible:ring-offset-2 ${styles[btnDef.style] || styles.cancel}`;
+                btn.addEventListener('click', () => closeAppDialog(btnDef.value === undefined ? null : btnDef.value));
+                box.appendChild(btn);
+                if (btnDef.style === 'cancel' || !focusTarget) focusTarget = btn;
+            });
+            appDialogReturnFocus = document.activeElement;
+            dialog.classList.remove('hidden');
+            if (focusTarget) focusTarget.focus();
+            return new Promise(resolve => { appDialogResolve = resolve; });
+        }
+
+        function appConfirm(title, message, confirmLabel = 'OK', danger = false) {
+            return showAppDialog({
+                title,
+                message,
+                buttons: [
+                    { label: 'Annuleren', value: false, style: 'cancel' },
+                    { label: confirmLabel, value: true, style: danger ? 'danger' : 'primary' }
+                ]
+            }).then(v => v === true);
+        }
+
+        function bindAppDialog() {
+            const dialog = document.getElementById('app-dialog');
+            dialog.addEventListener('click', (e) => {
+                if (e.target === dialog) closeAppDialog(null);
+            });
+            // Escape sluit alleen het bevestigingsvenster, niet het venster eronder.
+            window.addEventListener('keydown', (e) => {
+                if (dialog.classList.contains('hidden')) return;
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    closeAppDialog(null);
+                } else if (e.key === 'Tab') {
+                    const focusables = Array.from(dialog.querySelectorAll('button'));
+                    if (focusables.length === 0) return;
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+                }
+            }, true);
+        }
+
         function showToast(message, type = 'success', options = {}) {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -4452,7 +4570,7 @@
             toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium border border-paper/15 transition-all duration-300 opacity-0 translate-y-2 flex items-center gap-3 pointer-events-auto max-w-full`;
 
             const textSpan = document.createElement('span');
-            textSpan.className = 'truncate';
+            textSpan.className = 'min-w-0 break-words leading-snug';
             textSpan.textContent = message;
             toast.appendChild(textSpan);
 
@@ -4474,7 +4592,9 @@
                 toast.classList.remove('opacity-0', 'translate-y-2');
             });
 
-            const duration = typeof options.undoCallback === 'function' ? 5500 : 3200;
+            const baseDuration = typeof options.undoCallback === 'function' ? 5500 : 3200;
+            // Langere meldingen blijven langer staan, zodat ze uit te lezen zijn.
+            const duration = Math.min(9000, baseDuration + Math.max(0, String(message).length - 50) * 40);
             setTimeout(() => {
                 if (!toast.parentNode) return;
                 toast.classList.add('opacity-0', 'translate-y-2');
