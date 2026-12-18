@@ -462,7 +462,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-17 (Nu kopen, Spotify, Vergelijken)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18 (kleinere opslag: previews en gedeelde tracklists op aanvraag)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -934,6 +934,9 @@
         let lastApiSearchResults = [];
         let lastDeletedBackup = null;
         const previewAudio = new Audio();
+        // Preview-links en tracklists uit iTunes worden niet opgeslagen (scheelt veel ruimte in Firestore),
+        // maar opgehaald zodra iemand de details van een plaat opent. Per sessie in dit geheugen bewaard.
+        const itunesTrackCache = new Map();
 
         function sanitizeImageUrl(url) {
             const raw = String(url || '').trim();
@@ -963,6 +966,83 @@
                 }
             } catch (e) { /* ongeldige URL */ }
             return '';
+        }
+
+        // Tracks zoals ze worden opgeslagen: alleen titel en duur, geen preview-links.
+        function stripTracksForStorage(tracks) {
+            return (Array.isArray(tracks) ? tracks : [])
+                .filter(t => t && t.title)
+                .map(t => ({
+                    title: String(t.title),
+                    durationMs: Number(t.durationMs) || 0
+                }));
+        }
+
+        function isItunesCollectionId(collectionId) {
+            return /^\d+$/.test(String(collectionId || ''));
+        }
+
+        function rememberItunesTracks(collectionId, tracks) {
+            if (!isItunesCollectionId(collectionId) || !Array.isArray(tracks) || tracks.length === 0) return;
+            itunesTrackCache.set(String(collectionId), tracks.map(t => ({
+                title: String(t.title || ''),
+                durationMs: Number(t.durationMs) || 0,
+                previewUrl: sanitizeAudioUrl(t.previewUrl || '')
+            })));
+        }
+
+        async function fetchItunesTracks(collectionId) {
+            const key = String(collectionId || '');
+            if (!isItunesCollectionId(key)) return null;
+            if (itunesTrackCache.has(key)) return itunesTrackCache.get(key);
+            const data = await fetchItunesData(`https://itunes.apple.com/lookup?id=${key}&entity=song`);
+            const songs = (Array.isArray(data && data.results) ? data.results : [])
+                .filter(entry => entry.wrapperType === 'track' && entry.trackName)
+                .sort((a, b) => (a.discNumber - b.discNumber) || (a.trackNumber - b.trackNumber))
+                .map(t => ({
+                    title: t.trackName,
+                    durationMs: Number(t.trackTimeMillis) || 0,
+                    previewUrl: sanitizeAudioUrl(t.previewUrl || '')
+                }));
+            itunesTrackCache.set(key, songs);
+            return songs;
+        }
+
+        // Zoekt de preview bij een opgeslagen nummer: eerst op titel, anders op positie.
+        function findCachedPreviewUrl(record, trackIndex) {
+            if (!record) return '';
+            const cached = itunesTrackCache.get(String(record.collectionId || ''));
+            if (!cached || cached.length === 0) return '';
+            const track = Array.isArray(record.tracks) ? record.tracks[trackIndex] : null;
+            if (track && track.title) {
+                const wanted = String(track.title).toLowerCase();
+                const byTitle = cached.find(t => t.title.toLowerCase() === wanted);
+                if (byTitle) return byTitle.previewUrl;
+            }
+            const byIndex = cached[trackIndex];
+            return byIndex ? byIndex.previewUrl : '';
+        }
+
+        // Haalt tracklist en previews op als de details openstaan, en tekent het venster opnieuw.
+        async function loadTracksForDetail(record) {
+            const key = String(record && record.collectionId || '');
+            if (!isItunesCollectionId(key) || itunesTrackCache.has(key)) return;
+            try {
+                await fetchItunesTracks(key);
+            } catch (err) {
+                console.warn('Kon previews niet ophalen:', err);
+                itunesTrackCache.set(key, []);
+                return;
+            }
+            const modal = document.getElementById('detail-modal');
+            if (state.activeDetailRecordId === record.id && modal && !modal.classList.contains('hidden')) {
+                openDetailModal(record.id);
+            }
+        }
+
+        function recordsContainPreviewUrls(records) {
+            return (Array.isArray(records) ? records : []).some(r =>
+                r && Array.isArray(r.tracks) && r.tracks.some(t => t && (t.previewUrl || t.duration)));
         }
 
         // =====================================================================
@@ -1398,12 +1478,19 @@
                         try {
                             const snap = await getDoc(userDocRef);
                             if (snap.exists() && Array.isArray(snap.data().records)) {
+                                const needsSlimming = recordsContainPreviewUrls(snap.data().records);
                                 cloudState.isApplyingRemote = true;
                                 state.records = snap.data().records.map(normalizeImportedRecord).filter(Boolean);
                                 saveLocalRecordsOnly();
                                 cloudState.isApplyingRemote = false;
                                 render();
-                                await syncSharedCopy(displayName, true);
+                                if (needsSlimming) {
+                                    // Eenmalig: oude opslag met preview-links kleiner wegschrijven (doet ook de gedeelde kopie).
+                                    await saveRecords();
+                                    if (!cloudState.sharingEnabled) await syncSharedCopy(displayName, true);
+                                } else {
+                                    await syncSharedCopy(displayName, true);
+                                }
                             } else if (cloudState.justRegistered) {
                                 cloudState.justRegistered = false;
                                 const keepLocal = cloudState.localBackupRecords.slice();
@@ -1675,12 +1762,27 @@
         }
 
         // Openbare kopie: namen bij geleende platen worden nooit gedeeld, notities alleen na toestemming.
+        // De gedeelde kopie bevat geen tracklists: volgen en vergelijken hebben die niet nodig,
+        // en voor iTunes-platen haalt de detailweergave de tracklist zelf op.
         function buildPublicRecords(records) {
-            return (Array.isArray(records) ? records : []).map(r => {
-                const copy = { ...r, borrowedFrom: '' };
-                if (!cloudState.shareNotes) copy.note = '';
-                return copy;
-            });
+            return (Array.isArray(records) ? records : []).map(r => ({
+                id: r.id,
+                collectionId: r.collectionId || '',
+                artist: r.artist,
+                album: r.album,
+                artwork: r.artwork,
+                releaseDate: r.releaseDate || '',
+                releaseYear: r.releaseYear || '',
+                genre: r.genre || '',
+                copyright: r.copyright || '',
+                note: cloudState.shareNotes ? (r.note || '') : '',
+                totalDurationMs: Number(r.totalDurationMs) || 0,
+                explicit: Boolean(r.explicit),
+                purchased: Boolean(r.purchased),
+                borrowed: Boolean(r.borrowed),
+                borrowedFrom: '',
+                addedAt: Number(r.addedAt) || 0
+            }));
         }
 
         async function syncSharedCopy(displayName, deleteWhenDisabled) {
@@ -2519,7 +2621,7 @@
             let safeUrl = sanitizeAudioUrl(directPreviewUrl);
             if (!safeUrl && recordId) {
                 const record = state.records.find(r => r.id === recordId);
-                safeUrl = record && record.tracks[trackIndex] ? sanitizeAudioUrl(record.tracks[trackIndex].previewUrl) : '';
+                safeUrl = sanitizeAudioUrl(findCachedPreviewUrl(record, trackIndex));
             }
             if (!safeUrl) {
                 showToast('Geen audio-preview beschikbaar voor dit nummer.', 'info');
@@ -2951,6 +3053,7 @@
             const safeArtwork = sanitizeImageUrl(rawArt);
 
             const isExplicit = item.collectionExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit';
+            if (item.source !== 'musicbrainz') rememberItunesTracks(item.collectionId, tracks);
 
             return {
                 collectionId: item.collectionId,
@@ -3040,7 +3143,7 @@
                                 ` : ''}
                                 <span data-track-title class="text-sm truncate ${isPlaying ? 'font-bold text-burnt' : 'text-ink'}">${escapeHtml(t.title)}</span>
                             </div>
-                            <span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration || '')}</span>
+                            <span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration || formatDuration(t.durationMs))}</span>
                         </div>
                     `;
                 }).join('')
@@ -3185,7 +3288,7 @@
                 note: '',
                 totalDurationMs: details.totalDurationMs,
                 explicit: details.explicit,
-                tracks: details.tracks,
+                tracks: stripTracksForStorage(details.tracks),
                 purchased: false,
                 borrowed: false,
                 borrowedFrom: '',
@@ -3293,14 +3396,7 @@
             const album = String(item.album || '').trim();
             if (!artist || !album) return null;
 
-            const tracks = (Array.isArray(item.tracks) ? item.tracks : [])
-                .filter(t => t && t.title)
-                .map(t => ({
-                    title: String(t.title),
-                    duration: String(t.duration || ''),
-                    durationMs: Number(t.durationMs) || 0,
-                    previewUrl: sanitizeAudioUrl(t.previewUrl || '')
-                }));
+            const tracks = stripTracksForStorage(item.tracks);
 
             const rawId = String(item.id || '');
             const id = /^[A-Za-z0-9_-]{1,64}$/.test(rawId)
@@ -3749,11 +3845,19 @@
             const note = escapeHtml(record.note || '');
             const isBorrowed = Boolean(record.borrowed);
             const borrowedFrom = escapeHtml(record.borrowedFrom || '');
-            const tracks = Array.isArray(record.tracks) ? record.tracks : [];
+            const cachedItunesTracks = itunesTrackCache.get(String(record.collectionId || ''));
+            const storedTracks = Array.isArray(record.tracks) ? record.tracks : [];
+            // Gedeelde bakken bevatten geen tracklist: gebruik dan de opgehaalde iTunes-tracklist.
+            const tracks = storedTracks.length > 0 ? storedTracks : (cachedItunesTracks || []);
+            const tracksFromCache = storedTracks.length === 0 && tracks.length > 0;
+            const previewFor = (idx) => tracksFromCache
+                ? sanitizeAudioUrl(tracks[idx].previewUrl || '')
+                : sanitizeAudioUrl(findCachedPreviewUrl(record, idx));
             const totalDurationStr = formatTotalDuration(record.totalDurationMs, tracks);
             const lpFormat = estimateLpFormat(record.totalDurationMs, tracks.length);
-            const hasAnyPreview = tracks.some(t => Boolean(sanitizeAudioUrl(t.previewUrl || '')));
+            const hasAnyPreview = tracks.some((t, idx) => Boolean(previewFor(idx)));
             const isSharedView = Boolean(cloudState.sharedViewUid);
+            const tracksLoading = isItunesCollectionId(record.collectionId) && !cachedItunesTracks;
 
             if (headerActions) {
                 headerActions.classList.toggle('hidden', isSharedView);
@@ -3773,7 +3877,7 @@
 
             const tracksHtml = tracks.length > 0
                 ? tracks.map((t, idx) => {
-                    const safeTrackPreview = sanitizeAudioUrl(t.previewUrl || '');
+                    const safeTrackPreview = previewFor(idx);
                     const isPlaying = state.playingRecordId === record.id && state.playingTrackIndex === idx && !previewAudio.paused;
                     const hasPreview = Boolean(safeTrackPreview);
 
@@ -3785,7 +3889,7 @@
                                     <button 
                                         data-track-btn
                                         type="button"
-                                        data-action="toggle-track" data-scope="${safeId}" data-idx="${idx}"
+                                        data-action="toggle-track" data-scope="${safeId}" data-idx="${idx}" data-url="${escapeHtml(safeTrackPreview)}"
                                         title="${isPlaying ? 'Pauzeer preview' : 'Beluister 30-sec preview'}"
                                         class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
                                             isPlaying
@@ -3801,11 +3905,11 @@
                                 ` : ''}
                                 <span data-track-title class="text-sm truncate ${isPlaying ? 'font-bold text-burnt' : 'text-ink'}">${escapeHtml(t.title)}</span>
                             </div>
-                            <span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration || '')}</span>
+                            <span class="font-mono text-xs text-walnut/70 shrink-0">${escapeHtml(t.duration || formatDuration(t.durationMs))}</span>
                         </div>
                     `;
                 }).join('')
-                : `<p class="text-sm text-walnut/75 italic py-4 text-center">Geen tracklist beschikbaar voor deze uitgave.</p>`;
+                : `<p class="text-sm text-walnut/75 italic py-4 text-center">${tracksLoading ? 'Tracklist ophalen...' : 'Geen tracklist beschikbaar voor deze uitgave.'}</p>`;
 
             body.innerHTML = `
                 <div class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
@@ -3950,6 +4054,7 @@
             `;
 
             modal.classList.remove('hidden');
+            if (tracksLoading) loadTracksForDetail(record);
         }
 
         // =====================================================================
@@ -4171,11 +4276,10 @@
                         const oldTracks = Array.isArray(existing.tracks) ? existing.tracks : [];
                         const updatedTracks = parsedTrackTitles.map((title, idx) => {
                             const prevMatch = oldTracks.find(t => t.title.toLowerCase() === title.toLowerCase()) || oldTracks[idx];
+                            const sameTitle = prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase();
                             return {
                                 title,
-                                duration: prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase() ? (prevMatch.duration || '') : '',
-                                durationMs: prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase() ? (prevMatch.durationMs || 0) : 0,
-                                previewUrl: prevMatch && prevMatch.title.toLowerCase() === title.toLowerCase() ? sanitizeAudioUrl(prevMatch.previewUrl || '') : ''
+                                durationMs: sameTitle ? (prevMatch.durationMs || 0) : 0
                             };
                         });
 
@@ -4201,7 +4305,7 @@
                     }
                 }
 
-                const tracks = parsedTrackTitles.map(title => ({ title, duration: '', durationMs: 0, previewUrl: '' }));
+                const tracks = parsedTrackTitles.map(title => ({ title, durationMs: 0 }));
 
                 const newRecord = {
                     id: 'manual-' + Date.now(),
