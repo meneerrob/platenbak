@@ -194,33 +194,6 @@
             .sleeve-square { width: calc(100% - 2.25rem); }
         }
 
-        /* Detailvenster: op de telefoon hoes, titel, knoppen, info onder elkaar;
-           vanaf 640px hoes + knoppen links en titel + info rechts. */
-        .detail-layout {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            grid-template-areas: "cover" "head" "actions" "info";
-            gap: 1rem;
-        }
-        .detail-cover { grid-area: cover; width: 11rem; justify-self: center; }
-        .detail-head { grid-area: head; text-align: center; min-width: 0; }
-        .detail-actions { grid-area: actions; min-width: 0; }
-        .detail-info { grid-area: info; min-width: 0; }
-        .detail-head .detail-badges { justify-content: center; }
-        @media (min-width: 640px) {
-            .detail-layout {
-                grid-template-columns: 13.5rem minmax(0, 1fr);
-                grid-template-rows: auto auto 1fr;
-                grid-template-areas: "cover head" "cover info" "actions info";
-                column-gap: 1.5rem;
-                row-gap: 0.75rem;
-            }
-            .detail-cover { width: 13.5rem; }
-            .detail-head { text-align: left; }
-            .detail-head .detail-badges { justify-content: flex-start; }
-            .detail-actions { align-self: start; }
-        }
-
         .sleeve-wear {
             background: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 35%, rgba(0,0,0,0.16) 100%);
             pointer-events: none;
@@ -322,6 +295,7 @@
                     <span id="auth-status-dot" class="w-2 h-2 rounded-full bg-walnut/40"></span>
                     <span id="auth-btn-label" class="max-w-[115px] truncate">Inloggen</span>
                     <span id="admin-unread-badge" class="hidden px-1.5 py-0.2 rounded-full bg-burnt text-paper font-mono text-[10px] font-bold leading-tight">0</span>
+                    <span id="plato-new-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-burnt border-2 border-paper" aria-label="Nieuwe Plato-aanbiedingen"></span>
                 </button>
             </div>
 
@@ -378,41 +352,36 @@
         <!-- Meldingen: wijzigingen van bakken die je volgt -->
         <section id="follow-updates" class="hidden mb-4 space-y-2.5"></section>
 
-        <!-- Bak-overzicht & Filter-controls (compact: maximaal twee regels op de telefoon) -->
-        <section class="bg-cardboard border border-walnut/20 rounded-2xl p-2 sm:p-3 mb-4 shadow-xs">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <!-- Bak-overzicht & Filter-controls -->
+        <section class="bg-cardboard border border-walnut/20 rounded-2xl p-3 sm:p-4 mb-5 shadow-xs">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
 
-                <!-- Status: segmentknop met vier even brede vakken, aantal klein onder het woord -->
-                <div class="grid grid-cols-4 gap-1 bg-paper/70 p-1 rounded-xl border border-walnut/15 w-full lg:w-auto lg:min-w-[380px]" role="tablist" aria-label="Status">
-                    <button type="button" data-status="all" class="status-tab">
-                        <span class="block leading-tight">Alles</span>
-                        <span id="count-all" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
+                <!-- Status Tabs (Alles / Gezocht / Gekocht / Geleend) -->
+                <div class="flex items-center gap-1.5 bg-paper/70 p-1 rounded-xl border border-walnut/15 self-start overflow-x-auto max-w-full no-scrollbar">
+                    <button type="button" data-status="all" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
+                        Alles (<span id="count-all">0</span>)
                     </button>
-                    <button type="button" data-status="wanted" class="status-tab">
-                        <span class="block leading-tight">Gezocht</span>
-                        <span id="count-wanted" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
+                    <button type="button" data-status="wanted" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
+                        Gezocht (<span id="count-wanted">0</span>)
                     </button>
-                    <button type="button" data-status="purchased" class="status-tab">
-                        <span class="block leading-tight">Gekocht</span>
-                        <span id="count-purchased" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
+                    <button type="button" data-status="purchased" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
+                        Gekocht (<span id="count-purchased">0</span>)
                     </button>
-                    <button type="button" data-status="borrowed" class="status-tab">
-                        <span class="block leading-tight">Geleend</span>
-                        <span id="count-borrowed" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
+                    <button type="button" data-status="borrowed" class="status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap">
+                        Geleend (<span id="count-borrowed">0</span>)
                     </button>
                 </div>
 
-                <!-- Filter in eigen bak + sorteren + weergave + handmatig toevoegen -->
-                <div class="flex items-center gap-1.5 sm:gap-2">
-                    <div class="relative flex-1 min-w-0 lg:w-52">
+                <!-- Zoeken binnen eigen bak + Weergave-toggle + Handmatig toevoegen -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative flex-1 sm:w-52 min-w-[140px]">
                         <svg class="w-4 h-4 text-walnut/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
                         </svg>
                         <input
                             type="text"
                             id="local-filter-input"
-                            placeholder="Filter je bak..."
-                            aria-label="Filter in eigen bak"
+                            placeholder="Filter in eigen bak..."
                             class="w-full pl-9 pr-8 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
                         >
                         <button
@@ -426,23 +395,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/>
                             </svg>
                         </button>
-                    </div>
-
-                    <!-- Sorteren: icoon met een onzichtbare keuzelijst erover, zodat de telefoon zijn eigen kiezer toont -->
-                    <div class="relative shrink-0" title="Sorteren">
-                        <span class="flex items-center justify-center w-9 h-9 bg-paper border border-walnut/25 rounded-xl text-walnut" aria-hidden="true">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h12M3 12h8M3 17h4M17 4v16m0 0l-3-3m3 3l3-3"/>
-                            </svg>
-                        </span>
-                        <span id="sort-active-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-burnt border-2 border-cardboard" aria-hidden="true"></span>
-                        <select id="sort-select" aria-label="Sorteren" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base">
-                            <option value="newest">Nieuw toegevoegd</option>
-                            <option value="artist">Artiest (A–Z)</option>
-                            <option value="album">Albumtitel (A–Z)</option>
-                            <option value="year_desc">Releasejaar (Nieuw–Oud)</option>
-                            <option value="year_asc">Releasejaar (Oud–Nieuw)</option>
-                        </select>
                     </div>
 
                     <!-- Weergave-toggle (Hoezen-grid vs. Compacte lijst) -->
@@ -460,12 +412,26 @@
                     </div>
 
                     <!-- Handmatig toevoegen knop (verborgen in alleen-lezen modus) -->
-                    <button id="open-manual-btn" type="button" title="Handmatig een LP toevoegen" aria-label="Handmatig een LP toevoegen" class="px-2.5 sm:px-3 py-1.5 bg-paper hover:bg-mustard/20 border border-walnut/30 text-walnut font-semibold text-xs sm:text-sm rounded-xl transition flex items-center gap-1 cursor-pointer">
+                    <button id="open-manual-btn" type="button" title="Handmatig een LP toevoegen" class="px-2.5 sm:px-3 py-1.5 bg-paper hover:bg-mustard/20 border border-walnut/30 text-walnut font-semibold text-xs sm:text-sm rounded-xl transition flex items-center gap-1 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                         </svg>
                         <span class="hidden sm:inline">Handmatig</span>
                     </button>
+                </div>
+            </div>
+
+            <!-- Compacte Sortering -->
+            <div class="mt-3 pt-3 border-t border-walnut/15 flex flex-wrap items-center justify-end gap-2.5">
+                <div class="flex items-center justify-end gap-2">
+                    <label for="sort-select" class="text-xs font-mono text-walnut/80 uppercase">Sorteer:</label>
+                    <select id="sort-select" class="bg-paper border border-walnut/25 rounded-lg px-2.5 py-1 text-base sm:text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mustard cursor-pointer">
+                        <option value="newest">Nieuw toegevoegd</option>
+                        <option value="artist">Artiest (A–Z)</option>
+                        <option value="album">Albumtitel (A–Z)</option>
+                        <option value="year_desc">Releasejaar (Nieuw–Oud)</option>
+                        <option value="year_asc">Releasejaar (Oud–Nieuw)</option>
+                    </select>
                 </div>
             </div>
         </section>
@@ -497,7 +463,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18b (compacte werkbalk, statusschakelaar, nieuwe detailindeling)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18 (volle kleur, eigen bevestigingsvenster, kleinere opslag)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -518,6 +484,19 @@
             </div>
 
             <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
+                <!-- Plato-aanbiedingen: één regel, opent de lijst -->
+                <button type="button" id="plato-menu-row" class="hidden w-full flex items-center gap-3 p-3 rounded-2xl bg-cardboard/70 hover:bg-mustard/20 border border-walnut/20 text-left transition cursor-pointer">
+                    <span class="relative w-9 h-9 rounded-full bg-vinyl flex items-center justify-center shrink-0 border-2 border-walnut">
+                        <span class="w-3 h-3 rounded-full bg-mustard"></span>
+                        <span id="plato-menu-dot" class="hidden absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-burnt border-2 border-paper"></span>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span id="plato-menu-text" class="block text-sm font-semibold text-ink leading-snug">Aanbiedingen bij Plato</span>
+                        <span id="plato-menu-sub" class="block text-[11px] text-walnut/80 mt-0.5"></span>
+                    </span>
+                    <svg class="w-4 h-4 text-walnut shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg>
+                </button>
+
                 <!-- Weergave wanneer ingelogd (3 tabbladen) -->
                 <div id="auth-logged-in-view" class="hidden space-y-4">
                     <div class="grid grid-cols-3 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
@@ -898,6 +877,36 @@
                 </button>
             </div>
             <div id="compare-modal-body" class="p-5 sm:p-6 overflow-y-auto flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 6: AANBIEDINGEN BIJ PLATO (ELKE NACHT BIJGEWERKT)               -->
+    <!-- ===================================================================== -->
+    <div id="plato-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="plato-modal-title">
+        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-cardboard border-b border-walnut/20 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <h2 id="plato-modal-title" class="font-serif text-lg sm:text-xl font-bold text-ink truncate">In de aanbieding bij Plato</h2>
+                        <p id="plato-modal-sub" class="text-xs text-walnut mt-0.5 truncate"></p>
+                    </div>
+                    <button id="close-plato-modal" type="button" aria-label="Sluiten" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <div id="plato-filter-bar" class="flex gap-1 bg-paper/70 p-1 rounded-xl border border-walnut/20 overflow-x-auto"></div>
+                    <input type="search" id="plato-search-input" placeholder="Zoek in aanbiedingen..." autocomplete="off" class="flex-1 min-w-0 px-3 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/60 focus:outline-none focus:ring-2 focus:ring-burnt">
+                </div>
+            </div>
+            <div id="plato-modal-body" class="p-3 sm:p-5 overflow-y-auto flex-1"></div>
+            <div class="px-4 sm:px-6 py-2.5 bg-cardboard/70 border-t border-walnut/15 text-[11px] text-walnut flex items-center justify-between gap-2">
+                <span>Elke nacht rond 01.00 bijgewerkt. Prijzen kunnen intussen veranderd zijn.</span>
+                <a href="https://www.platomania.nl/vinyl-aanbiedingen" target="_blank" rel="noopener" class="font-bold text-burnt hover:underline shrink-0">Naar Plato ↗</a>
+            </div>
         </div>
     </div>
 
@@ -1472,6 +1481,8 @@
                 cloudState.authApi = authMod;
                 cloudState.firestoreApi = fsMod;
                 cloudState.enabled = true;
+
+                if (!cloudState.sharedViewUid) loadPlatoOffers();
 
                 if (cloudState.sharedViewUid) {
                     const { doc, getDoc } = fsMod;
@@ -3201,8 +3212,8 @@
                 : `<p class="text-sm text-walnut/75 italic py-4 text-center">Geen tracklist beschikbaar voor deze uitgave.</p>`;
 
             body.innerHTML = `
-                <div class="detail-layout">
-                    <div class="detail-cover">
+                <div class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+                    <div class="w-44 sm:w-48 shrink-0">
                         <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
                             <img 
                                 src="${safeArtwork}" 
@@ -3218,27 +3229,8 @@
                                 </div>
                             ` : ''}
                         </div>
-                    </div>
 
-                    <div class="detail-head">
-                        <p class="text-base sm:text-lg font-bold text-ink">${safeArtist}</p>
-                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
-                        <div class="detail-badges flex flex-wrap items-center gap-2 mt-2">
-                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
-                                ${genre}
-                            </span>
-                            ${lpFormat ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
-                                    ${escapeHtml(lpFormat)}
-                                </span>
-                            ` : ''}
-                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cardboard border border-walnut/20 text-walnut font-bold">
-                                Voorbeeld
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="detail-actions flex flex-col gap-2">
+                        <div class="w-full mt-4 flex flex-col gap-2">
                             ${!cloudState.sharedViewUid ? `
                                 <button 
                                     type="button"
@@ -3256,9 +3248,27 @@
                                 &larr; Terug naar zoekresultaten
                             </button>
                         </div>
+                    </div>
 
-                    <div class="detail-info">
-                        <div class="p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="flex-1 w-full min-w-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
+                                ${genre}
+                            </span>
+                            ${lpFormat ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
+                                    ${escapeHtml(lpFormat)}
+                                </span>
+                            ` : ''}
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cardboard border border-walnut/20 text-walnut font-bold">
+                                Voorbeeld
+                            </span>
+                        </div>
+
+                        <p class="text-base sm:text-lg font-bold text-ink mt-1">${safeArtist}</p>
+                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
+
+                        <div class="mt-3 p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
                             <div>
                                 <span class="block font-mono text-[10px] uppercase tracking-wider text-walnut/70">Release</span>
                                 <span class="font-semibold text-ink">${escapeHtml(fullDate || 'Onbekend')}</span>
@@ -3388,33 +3398,6 @@
                     ? `"${record.album}" gemarkeerd als gekocht!`
                     : `"${record.album}" teruggezet naar gezocht.`
             );
-        }
-
-        // Zet een plaat op Gezocht, Gekocht of Geleend vanuit de schakelaar in de details.
-        async function setRecordStatus(recordId, status) {
-            if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
-            const record = state.records.find(r => r.id === recordId);
-            if (!record || !['wanted', 'purchased', 'borrowed'].includes(status)) return;
-            const current = record.purchased ? 'purchased' : (record.borrowed ? 'borrowed' : 'wanted');
-            if (current === status) return;
-
-            record.purchased = status === 'purchased';
-            record.borrowed = status === 'borrowed';
-            if (!record.borrowed) record.borrowedFrom = '';
-
-            const scroller = document.getElementById('detail-modal-body');
-            const scrollTop = scroller ? scroller.scrollTop : 0;
-            render();
-            openDetailModal(recordId);
-            if (scroller) scroller.scrollTop = scrollTop;
-            await saveRecords();
-
-            const messages = {
-                wanted: `"${record.album}" staat weer op gezocht.`,
-                purchased: `"${record.album}" gemarkeerd als gekocht!`,
-                borrowed: `"${record.album}" gemarkeerd als geleend. Van wie, vul je in via bewerken.`
-            };
-            showToast(messages[status]);
         }
 
         async function deleteRecord(recordId, closeDetailAfter = false) {
@@ -3681,12 +3664,347 @@
         }
 
         // =====================================================================
+        // AANBIEDINGEN BIJ PLATO
+        // Een GitHub Actions-taak leest elke nacht platomania.nl/vinyl-aanbiedingen uit
+        // en zet het resultaat in Firestore: plato_offers/meta en plato_offers/part0, part1, ...
+        // Per plaat staat in "fs" de datum waarop hij voor het eerst in de aanbieding stond.
+        // Welke datum je al hebt gezien, onthoudt dit apparaat in localStorage.
+        // =====================================================================
+        const PLATO_SEEN_KEY = 'de_platenbak_plato_gezien_tot';
+        const PLATO_BASE = 'https://www.platomania.nl';
+
+        let platoState = {
+            loaded: false,
+            meta: null,
+            items: [],
+            byId: new Map(),
+            filter: 'new',
+            query: '',
+            newIdsAtOpen: null
+        };
+
+        function getPlatoSeenDate() {
+            const stored = localStorage.getItem(PLATO_SEEN_KEY);
+            if (stored) return stored;
+            // Nog nooit gekeken: toon alleen wat er de laatste nacht bij kwam.
+            return (platoState.meta && platoState.meta.prevRunDate) || '';
+        }
+
+        function getNewPlatoItems() {
+            const seen = getPlatoSeenDate();
+            return platoState.items.filter(it => it.fs && it.fs > seen);
+        }
+
+        function normalizeForMatch(text) {
+            return String(text || '')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+                .replace(/^the\s+/, '')
+                .replace(/&/g, 'and')
+                .replace(/[^a-z0-9]+/g, '');
+        }
+
+        // Zoekt een plaat uit je eigen bak die bij een aanbieding past.
+        // De index wordt per weergave één keer opgebouwd, zodat honderden kaarten snel blijven.
+        function buildRecordMatchIndex() {
+            const index = new Map();
+            state.records.forEach(r => {
+                const artist = normalizeForMatch(r.artist);
+                if (!artist) return;
+                if (!index.has(artist)) index.set(artist, []);
+                index.get(artist).push({ album: normalizeForMatch(r.album), record: r });
+            });
+            return index;
+        }
+
+        function findRecordForOffer(offer, index = buildRecordMatchIndex()) {
+            const title = normalizeForMatch(offer.t);
+            const candidates = index.get(normalizeForMatch(offer.a));
+            if (!title || !candidates) return null;
+            const hit = candidates.find(({ album }) =>
+                album === title || (album.length >= 4 && title.length >= 4 && (album.startsWith(title) || title.startsWith(album))));
+            return hit ? hit.record : null;
+        }
+
+        async function loadPlatoOffers() {
+            if (!cloudState.db || !cloudState.firestoreApi) return;
+            const { doc, getDoc } = cloudState.firestoreApi;
+            try {
+                const metaSnap = await getDoc(doc(cloudState.db, 'plato_offers', 'meta'));
+                if (!metaSnap.exists()) return;
+                const meta = metaSnap.data();
+                const partCount = Math.max(0, Math.min(Number(meta.parts) || 0, 10));
+                const parts = await Promise.all(
+                    Array.from({ length: partCount }, (_, i) => getDoc(doc(cloudState.db, 'plato_offers', `part${i}`)))
+                );
+                const items = [];
+                parts.forEach(snap => {
+                    const list = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+                    list.forEach(it => { if (it && it.id) items.push(it); });
+                });
+                platoState.meta = meta;
+                platoState.items = items;
+                platoState.byId = new Map(items.map(it => [String(it.id), it]));
+                platoState.loaded = true;
+                updatePlatoIndicators();
+            } catch (err) {
+                // Geen ramp: de rest van de app werkt gewoon door.
+                console.warn('Kon Plato-aanbiedingen niet laden:', err);
+            }
+        }
+
+        function updatePlatoIndicators() {
+            const row = document.getElementById('plato-menu-row');
+            const text = document.getElementById('plato-menu-text');
+            const sub = document.getElementById('plato-menu-sub');
+            const menuDot = document.getElementById('plato-menu-dot');
+            const headerDot = document.getElementById('plato-new-dot');
+            if (!row) return;
+
+            if (!platoState.loaded || cloudState.sharedViewUid) {
+                row.classList.add('hidden');
+                if (headerDot) headerDot.classList.add('hidden');
+                return;
+            }
+
+            const newCount = getNewPlatoItems().length;
+            const total = platoState.items.length;
+            row.classList.remove('hidden');
+            if (newCount > 0) {
+                text.textContent = `${newCount} ${newCount === 1 ? 'nieuwe plaat' : 'nieuwe platen'} in de aanbieding bij Plato`;
+                sub.textContent = `Bekijk ze en zet ze in je Gezocht-bak • ${total} aanbiedingen in totaal`;
+            } else {
+                text.textContent = 'Aanbiedingen bij Plato';
+                sub.textContent = `${total} platen in de aanbieding • geen nieuwe sinds je laatste bezoek`;
+            }
+            menuDot.classList.toggle('hidden', newCount === 0);
+            if (headerDot) headerDot.classList.toggle('hidden', newCount === 0);
+        }
+
+        function openPlatoModal() {
+            if (!platoState.loaded) return;
+            const newItems = getNewPlatoItems();
+            // Wat nu nieuw is, blijft tijdens dit bezoek als "Nieuw" zichtbaar.
+            platoState.newIdsAtOpen = new Set(newItems.map(it => String(it.id)));
+            platoState.filter = newItems.length > 0 ? 'new' : 'all';
+            platoState.query = '';
+            document.getElementById('plato-search-input').value = '';
+
+            // Gezien: het bolletje verdwijnt.
+            if (platoState.meta && platoState.meta.runDate) {
+                localStorage.setItem(PLATO_SEEN_KEY, platoState.meta.runDate);
+            }
+            updatePlatoIndicators();
+
+            document.getElementById('auth-modal').classList.add('hidden');
+            document.getElementById('plato-modal').classList.remove('hidden');
+            renderPlatoModal();
+            document.getElementById('plato-modal-body').scrollTop = 0;
+        }
+
+        function closePlatoModal() {
+            const modal = document.getElementById('plato-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function formatEuro(value) {
+            if (typeof value !== 'number' || !isFinite(value)) return '';
+            return '€ ' + value.toFixed(2).replace('.', ',');
+        }
+
+        function formatPlatoDate(isoDate) {
+            if (!isoDate) return '';
+            const [y, m, d] = isoDate.split('-').map(Number);
+            if (!y || !m || !d) return '';
+            return new Date(y, m - 1, d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }).replace('.', '');
+        }
+
+        function renderPlatoModal() {
+            const body = document.getElementById('plato-modal-body');
+            const bar = document.getElementById('plato-filter-bar');
+            const sub = document.getElementById('plato-modal-sub');
+            if (!body || !bar) return;
+
+            const newIds = platoState.newIdsAtOpen || new Set();
+            const matchIndex = buildRecordMatchIndex();
+            const inBakMap = new Map();
+            platoState.items.forEach(it => {
+                const rec = findRecordForOffer(it, matchIndex);
+                if (rec) inBakMap.set(String(it.id), rec);
+            });
+            const inBak = platoState.items.filter(it => inBakMap.has(String(it.id)));
+
+            const updated = platoState.meta && platoState.meta.updatedAt
+                ? new Date(platoState.meta.updatedAt).toLocaleString('nl-NL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })
+                : '';
+            sub.textContent = `${platoState.items.length} platen${updated ? ' • bijgewerkt ' + updated : ''}`;
+
+            const filters = [
+                { key: 'new', label: `Nieuw (${newIds.size})` },
+                ...(inBak.length ? [{ key: 'bak', label: `In je bak (${inBak.length})` }] : []),
+                { key: 'all', label: `Alle (${platoState.items.length})` }
+            ];
+            if (!filters.some(f => f.key === platoState.filter)) platoState.filter = 'all';
+            bar.innerHTML = filters.map(f => `
+                <button type="button" data-action="plato-filter" data-filter="${f.key}"
+                    class="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer ${platoState.filter === f.key ? 'bg-walnut text-paper' : 'text-walnut hover:bg-walnut/10'}">
+                    ${escapeHtml(f.label)}
+                </button>`).join('');
+
+            let list = platoState.items;
+            if (platoState.filter === 'new') list = list.filter(it => newIds.has(String(it.id)));
+            if (platoState.filter === 'bak') list = list.filter(it => inBakMap.has(String(it.id)));
+            const q = normalizeForMatch(platoState.query);
+            if (q) list = list.filter(it => normalizeForMatch(`${it.a} ${it.t}`).includes(q));
+
+            if (list.length === 0) {
+                const msg = platoState.filter === 'new' && !q
+                    ? 'Geen nieuwe aanbiedingen sinds je laatste bezoek. Kijk bij "Alle" voor het hele aanbod.'
+                    : 'Geen aanbiedingen gevonden.';
+                body.innerHTML = `<p class="py-10 text-center text-sm text-walnut/80">${msg}</p>`;
+                return;
+            }
+
+            const MAX_SHOWN = 120;
+            const shown = list.slice(0, MAX_SHOWN);
+            body.innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    ${shown.map(it => renderPlatoCard(it, newIds.has(String(it.id)), inBakMap.get(String(it.id)) || null)).join('')}
+                </div>
+                ${list.length > MAX_SHOWN ? `<p class="mt-4 text-center text-xs text-walnut/80">Nog ${list.length - MAX_SHOWN} platen. Gebruik het zoekveld om verder te zoeken.</p>` : ''}
+            `;
+        }
+
+        function renderPlatoCard(it, isNew, record) {
+            const cover = sanitizeImageUrl(it.img);
+            const platoUrl = sanitizeAudioUrl(PLATO_BASE + String(it.u || `/article/${it.id}`));
+            const meta = [it.f, it.y].filter(Boolean).join(' · ');
+            const statusLabel = record ? getRecordStatusBadge(record).label : '';
+            const addButton = record
+                ? `<button type="button" data-action="plato-open-record" data-id="${escapeHtml(record.id)}" class="w-full py-1.5 px-2 rounded-lg text-[11px] font-bold bg-olive/15 text-olive border border-olive/30 cursor-pointer">✓ In je bak (${escapeHtml(statusLabel)})</button>`
+                : `<button type="button" data-action="plato-add" data-id="${escapeHtml(String(it.id))}" class="w-full py-1.5 px-2 rounded-lg text-[11px] font-bold bg-burnt hover:bg-[#c24d2b] text-paper transition cursor-pointer">+ Gezocht</button>`;
+
+            return `
+                <div class="flex flex-col bg-cardboard/60 border border-walnut/20 rounded-2xl overflow-hidden min-w-0">
+                    <a href="${escapeHtml(platoUrl)}" target="_blank" rel="noopener" class="relative block aspect-square bg-vinyl" title="Bekijk bij Plato">
+                        <img src="${escapeHtml(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.onerror=null;this.src=FALLBACK_COVER;">
+                        ${isNew ? '<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-burnt text-paper font-mono text-[10px] font-bold uppercase">Nieuw</span>' : ''}
+                        ${it.p ? `<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-lg bg-paper text-ink font-mono text-xs font-bold shadow">${escapeHtml(formatEuro(it.p))}</span>` : ''}
+                    </a>
+                    <div class="p-2.5 flex flex-col gap-2 flex-1">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-bold text-ink leading-tight line-clamp-2" title="${escapeHtml(it.t)}">${escapeHtml(it.t)}</p>
+                            <p class="text-xs text-walnut truncate mt-0.5" title="${escapeHtml(it.a)}">${escapeHtml(it.a)}</p>
+                            <p class="text-[10px] font-mono text-walnut/75 mt-0.5 truncate">
+                                ${escapeHtml(meta)}${it.op ? ` · <span class="line-through">${escapeHtml(formatEuro(it.op))}</span>` : ''}
+                                ${isNew && it.fs ? ` · sinds ${escapeHtml(formatPlatoDate(it.fs))}` : ''}
+                            </p>
+                        </div>
+                        ${addButton}
+                    </div>
+                </div>`;
+        }
+
+        // Zoekt de plaat via de barcode in iTunes (met tracklist). Lukt dat niet,
+        // dan opent het gewone zoekvenster zodat je zelf de juiste versie kiest.
+        async function addPlatoOffer(offerId, btn) {
+            if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
+            const offer = platoState.byId.get(String(offerId));
+            if (!offer) return;
+
+            const existing = findRecordForOffer(offer);
+            if (existing) {
+                closePlatoModal();
+                openDetailModal(existing.id);
+                return;
+            }
+
+            if (btn) { btn.disabled = true; btn.textContent = 'Zoeken...'; }
+
+            let itunesAlbum = null;
+            if (/^\d{8,14}$/.test(offer.ean || '')) {
+                for (const country of ['NL', 'US']) {
+                    try {
+                        const data = await fetchItunesData(`https://itunes.apple.com/lookup?upc=${offer.ean}&country=${country}`);
+                        const hit = Array.isArray(data.results) ? data.results.find(r => r.wrapperType === 'collection' && r.collectionId) : null;
+                        if (hit) { itunesAlbum = hit; break; }
+                    } catch (e) { /* volgende proberen */ }
+                }
+            }
+
+            // Geen barcode: zoek op artiest en titel en neem alleen een exacte match.
+            if (!itunesAlbum) {
+                const wantArtist = normalizeForMatch(offer.a);
+                const wantTitle = normalizeForMatch(cleanSearchText(offer.t) || offer.t);
+                try {
+                    const term = encodeURIComponent(`${offer.a} ${cleanSearchText(offer.t) || offer.t}`);
+                    const data = await fetchItunesData(`https://itunes.apple.com/search?term=${term}&country=NL&entity=album&limit=15`);
+                    const results = Array.isArray(data.results) ? data.results : [];
+                    itunesAlbum = results.find(r => r.collectionId
+                        && normalizeForMatch(r.artistName) === wantArtist
+                        && normalizeForMatch(r.collectionName) === wantTitle) || null;
+                } catch (e) { /* dan het zoekvenster */ }
+            }
+
+            if (!itunesAlbum) {
+                if (btn) { btn.disabled = false; btn.textContent = '+ Gezocht'; }
+                searchPlatoOffer(offerId);
+                showToast('Kies de juiste versie uit de zoekresultaten.', 'info');
+                return;
+            }
+
+            const already = state.records.find(r => String(r.collectionId) === String(itunesAlbum.collectionId));
+            if (already) {
+                closePlatoModal();
+                openDetailModal(already.id);
+                showToast('Deze LP staat al in je platenbak.', 'info');
+                return;
+            }
+
+            const details = await fetchSearchResultDetails({ ...itunesAlbum, source: 'itunes' });
+            const priceNote = offer.p ? `Plato-aanbieding ${formatEuro(offer.p)} (${formatPlatoDate(platoState.meta && platoState.meta.runDate)})` : '';
+            const newRecord = {
+                id: 'lp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                collectionId: details.collectionId,
+                artist: details.artist,
+                album: details.album,
+                artwork: sanitizeImageUrl(details.artwork),
+                releaseDate: details.releaseDate,
+                releaseYear: details.releaseYear,
+                genre: details.genre,
+                copyright: details.copyright,
+                note: priceNote,
+                totalDurationMs: details.totalDurationMs,
+                explicit: details.explicit,
+                tracks: stripTracksForStorage(details.tracks),
+                purchased: false,
+                borrowed: false,
+                borrowedFrom: '',
+                addedAt: Date.now()
+            };
+
+            state.records.unshift(newRecord);
+            await saveRecords();
+            render();
+            renderPlatoModal();
+            showToast(`"${newRecord.album}" staat nu in je Gezocht-bak.`);
+        }
+
+        function searchPlatoOffer(offerId) {
+            const offer = platoState.byId.get(String(offerId));
+            if (!offer) return;
+            closePlatoModal();
+            searchAlbums(`${offer.a} - ${cleanSearchText(offer.t) || offer.t}`);
+        }
+
+
+        // =====================================================================
         // KLIK- & TOETSENBORD-DELEGATIE (GEEN INLINE onclick MET GEBRUIKERSDATA)
         // =====================================================================
         const UI_ACTIONS = {
             'open-detail': (el) => openDetailModal(el.dataset.id),
             'toggle-purchased': (el) => togglePurchased(el.dataset.id, true),
-            'set-status': (el) => setRecordStatus(el.dataset.id, el.dataset.status),
             'edit-record': (el) => openEditRecordModal(el.dataset.id),
             'delete-record': (el) => deleteRecord(el.dataset.id, true),
             'toggle-track': (el) => toggleTrackPreview(el.dataset.scope, Number(el.dataset.idx), el.dataset.url || ''),
@@ -3702,7 +4020,11 @@
                 const isOpen = menu.classList.toggle('hidden') === false;
                 el.setAttribute('aria-expanded', String(isOpen));
             },
-            'compare-open': (el) => openCompareModal(el.dataset.uid)
+            'compare-open': (el) => openCompareModal(el.dataset.uid),
+            'plato-filter': (el) => { platoState.filter = el.dataset.filter; renderPlatoModal(); },
+            'plato-add': (el) => addPlatoOffer(el.dataset.id, el),
+            'plato-search': (el) => searchPlatoOffer(el.dataset.id),
+            'plato-open-record': (el) => { closePlatoModal(); openDetailModal(el.dataset.id); }
         };
 
         function bindActionDelegation() {
@@ -3739,16 +4061,9 @@
             document.querySelectorAll('.status-tab').forEach(btn => {
                 const isActive = btn.getAttribute('data-status') === state.statusFilter;
                 btn.className = isActive
-                    ? 'status-tab min-w-0 px-1 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-center bg-walnut text-paper shadow-xs transition cursor-pointer'
-                    : 'status-tab min-w-0 px-1 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-center text-walnut hover:bg-walnut/10 transition cursor-pointer';
-                btn.setAttribute('role', 'tab');
-                btn.setAttribute('aria-selected', String(isActive));
-                const countEl = btn.querySelector('.status-count');
-                if (countEl) countEl.classList.toggle('opacity-75', isActive);
-                if (countEl) countEl.classList.toggle('text-walnut/70', !isActive);
+                    ? 'status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-walnut text-paper shadow-xs transition cursor-pointer whitespace-nowrap'
+                    : 'status-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-walnut hover:bg-walnut/10 transition cursor-pointer whitespace-nowrap';
             });
-            const sortDot = document.getElementById('sort-active-dot');
-            if (sortDot) sortDot.classList.toggle('hidden', state.sortBy === 'newest');
 
             const gridBtn = document.getElementById('view-grid-btn');
             const listBtn = document.getElementById('view-list-btn');
@@ -4020,25 +4335,9 @@
                 }).join('')
                 : `<p class="text-sm text-walnut/75 italic py-4 text-center">${tracksLoading ? 'Tracklist ophalen...' : 'Geen tracklist beschikbaar voor deze uitgave.'}</p>`;
 
-            const statusOptions = [
-                { key: 'wanted', label: 'Gezocht', active: 'bg-[#B83A1A] text-paper' },
-                { key: 'purchased', label: 'Gekocht', active: 'bg-olive text-paper' },
-                { key: 'borrowed', label: 'Geleend', active: 'bg-mustard text-ink' }
-            ];
-            const currentStatus = record.purchased ? 'purchased' : (record.borrowed ? 'borrowed' : 'wanted');
-            const statusSwitchHtml = statusOptions.map(opt => {
-                const isActive = opt.key === currentStatus;
-                return `
-                    <button type="button" data-action="set-status" data-id="${safeId}" data-status="${opt.key}" role="radio" aria-checked="${isActive}"
-                        class="py-2 px-0.5 rounded-lg text-xs font-bold transition ${isActive ? opt.active + ' shadow-xs cursor-default' : 'text-walnut hover:bg-walnut/10 cursor-pointer'}">
-                        ${opt.label}
-                    </button>
-                `;
-            }).join('');
-
             body.innerHTML = `
-                <div class="detail-layout">
-                    <div class="detail-cover">
+                <div class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+                    <div class="w-44 sm:w-48 shrink-0">
                         <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
                             <img 
                                 src="${safeArtwork}" 
@@ -4054,40 +4353,22 @@
                                 </div>
                             ` : ''}
                         </div>
-                    </div>
 
-                    <div class="detail-head">
-                        <p class="text-base sm:text-lg font-bold text-ink">${safeArtist}</p>
-                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
-                        <div class="detail-badges flex flex-wrap items-center gap-2 mt-2">
-                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
-                                ${genre}
-                            </span>
-                            ${lpFormat ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
-                                    ${escapeHtml(lpFormat)}
-                                </span>
+                        <div class="w-full mt-4 flex flex-col gap-2">
+                            ${!isSharedView ? `
+                                <button 
+                                    type="button"
+                                    data-action="toggle-purchased" data-id="${safeId}"
+                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
+                                        record.purchased
+                                            ? 'bg-olive text-paper hover:bg-olive/90'
+                                            : 'bg-burnt text-paper hover:bg-[#c24d2b]'
+                                    }"
+                                >
+                                    ${record.purchased ? '✓ Gemarkeerd als gekocht' : 'Markeer als gekocht'}
+                                </button>
                             ` : ''}
-                            ${record.purchased && isSharedView ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-olive/20 text-olive font-bold">
-                                    In bezit
-                                </span>
-                            ` : ''}
-                            ${isBorrowed ? `
-                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-burnt/15 text-burnt font-bold">
-                                    Geleend${borrowedFrom ? ` • ${borrowedFrom}` : ''}
-                                </span>
-                            ` : ''}
-                        </div>
-                    </div>
-
-                    <div class="detail-actions flex flex-col gap-2">
-                        ${!isSharedView ? `
-                            <div class="grid grid-cols-3 gap-1 p-1 bg-cardboard/70 border border-walnut/20 rounded-xl" role="radiogroup" aria-label="Status van deze plaat">
-                                ${statusSwitchHtml}
-                            </div>
-                        ` : ''}
-                        ${showBuyMenu ? `
+                            ${showBuyMenu ? `
                                 <div>
                                     <button
                                         type="button"
@@ -4104,7 +4385,7 @@
                                     </div>
                                 </div>
                             ` : ''}
-                        ${showSellBtn ? `
+                            ${showSellBtn ? `
                                 <a
                                     href="${vintedUrl}"
                                     target="_blank"
@@ -4114,7 +4395,7 @@
                                     Verkoop op Vinted
                                 </a>
                             ` : ''}
-                        <a
+                            <a
                                 href="${spotifyUrl}"
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -4122,10 +4403,35 @@
                             >
                                 &#9835; Luister op Spotify
                             </a>
+                        </div>
                     </div>
 
-                    <div class="detail-info">
-                        <div class="p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="flex-1 w-full min-w-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-mustard/25 text-ink font-bold">
+                                ${genre}
+                            </span>
+                            ${lpFormat ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinyl text-paper font-bold">
+                                    ${escapeHtml(lpFormat)}
+                                </span>
+                            ` : ''}
+                            ${record.purchased ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-olive/20 text-olive font-bold">
+                                    In bezit
+                                </span>
+                            ` : ''}
+                            ${isBorrowed ? `
+                                <span class="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-burnt/15 text-burnt font-bold">
+                                    Geleend${borrowedFrom ? ` • ${borrowedFrom}` : ''}
+                                </span>
+                            ` : ''}
+                        </div>
+
+                        <p class="text-base sm:text-lg font-bold text-ink mt-1">${safeArtist}</p>
+                        <h3 class="font-serif text-xl sm:text-2xl font-normal text-walnut leading-tight">${safeAlbum}</h3>
+
+                        <div class="mt-3 p-3 rounded-2xl bg-cardboard/70 border border-walnut/15 grid grid-cols-2 gap-2.5 text-xs">
                             <div>
                                 <span class="block font-mono text-[10px] uppercase tracking-wider text-walnut/70">Release</span>
                                 <span class="font-semibold text-ink">${escapeHtml(fullDate || 'Onbekend')}</span>
@@ -4325,11 +4631,17 @@
             });
 
             document.getElementById('close-search-modal').addEventListener('click', closeSearchModal);
+            document.getElementById('close-plato-modal').addEventListener('click', closePlatoModal);
+            document.getElementById('plato-menu-row').addEventListener('click', openPlatoModal);
+            document.getElementById('plato-search-input').addEventListener('input', (e) => {
+                platoState.query = e.target.value;
+                renderPlatoModal();
+            });
             document.getElementById('close-detail-modal').addEventListener('click', closeDetailModal);
             document.getElementById('close-manual-modal').addEventListener('click', closeManualModal);
             document.getElementById('cancel-manual-btn').addEventListener('click', closeManualModal);
 
-            ['auth-modal', 'search-modal', 'detail-modal', 'manual-modal'].forEach(id => {
+            ['auth-modal', 'search-modal', 'detail-modal', 'manual-modal', 'plato-modal'].forEach(id => {
                 const el = document.getElementById(id);
                 el.addEventListener('click', (e) => {
                     if (e.target === el) {
@@ -4342,6 +4654,7 @@
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     closeAuthModal();
+                    closePlatoModal();
                     closeSearchModal();
                     closeDetailModal();
                     closeManualModal();
