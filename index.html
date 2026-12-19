@@ -600,13 +600,13 @@
                                     <svg class="w-3.5 h-3.5 text-burnt shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
                                     </svg>
-                                    <span>Kopieer deellink</span>
+                                    <span id="copy-share-link-label">Kopieer deellink</span>
                                 </button>
                                 <button type="button" id="copy-whatsapp-list-btn" class="py-2 px-3 rounded-xl bg-paper hover:bg-mustard/20 border border-walnut/30 text-ink font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                                     <svg class="w-3.5 h-3.5 text-olive shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
                                     </svg>
-                                    <span>Kopieer voor WhatsApp</span>
+                                    <span id="copy-whatsapp-list-label">Kopieer voor WhatsApp</span>
                                 </button>
                             </div>
                         </div>
@@ -720,7 +720,7 @@
 
                     <div class="pt-2 border-t border-walnut/15">
                         <button type="button" id="copy-whatsapp-guest-btn" class="w-full py-2 px-3 rounded-xl bg-cardboard/70 hover:bg-cardboard border border-walnut/25 text-ink font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                            <span>Kopieer huidige lijst voor WhatsApp</span>
+                            <span id="copy-whatsapp-guest-label">Kopieer huidige lijst voor WhatsApp</span>
                         </button>
                     </div>
                 </div>
@@ -1807,6 +1807,23 @@
             document.body.removeChild(textarea);
         }
 
+        // Opent het deelmenu van de telefoon (WhatsApp, Berichten, mail...).
+        // Kan het toestel dat niet, of gaat er iets mis, dan kopieert hij zoals voorheen.
+        async function shareOrCopy({ title, text, url }, copyText, copiedMessage) {
+            if (navigator.share) {
+                try {
+                    const data = { title };
+                    if (text) data.text = text;
+                    if (url) data.url = url;
+                    await navigator.share(data);
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return; // zelf gesloten
+                }
+            }
+            copyTextToClipboard(copyText, copiedMessage);
+        }
+
         // =====================================================================
         // PRIVACY, VOLGEN & MELDINGEN BIJ WIJZIGINGEN
         // =====================================================================
@@ -2615,7 +2632,7 @@
                 return;
             }
             const shareUrl = `${window.location.origin}${window.location.pathname}?deel=${encodeURIComponent(cloudState.user.uid)}`;
-            copyTextToClipboard(shareUrl, 'Alleen-lezen deellink gekopieerd!');
+            shareOrCopy({ title: 'De Platenbak', text: 'Kijk in mijn platenbak:', url: shareUrl }, shareUrl, 'Alleen-lezen deellink gekopieerd!');
         }
 
         function copyWhatsAppList() {
@@ -2655,7 +2672,8 @@
                 });
             }
 
-            copyTextToClipboard(lines.join('\n').trim(), 'Lijst gekopieerd! Plak hem direct in WhatsApp.');
+            const listText = lines.join('\n').trim();
+            shareOrCopy({ title: 'De Platenbak', text: listText }, listText, 'Lijst gekopieerd! Plak hem direct in WhatsApp.');
         }
 
         async function handleLogout() {
@@ -4781,6 +4799,12 @@
                     setFeedbackRating(Number(btn.getAttribute('data-star')) || 5);
                 });
             });
+            if (navigator.share) {
+                const setLabel = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+                setLabel('copy-share-link-label', 'Deel deellink');
+                setLabel('copy-whatsapp-list-label', 'Deel mijn lijst');
+                setLabel('copy-whatsapp-guest-label', 'Deel huidige lijst');
+            }
             document.getElementById('copy-share-link-btn').addEventListener('click', copyShareLink);
             document.getElementById('copy-whatsapp-list-btn').addEventListener('click', copyWhatsAppList);
             document.getElementById('copy-whatsapp-guest-btn').addEventListener('click', copyWhatsAppList);
