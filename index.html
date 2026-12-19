@@ -291,6 +291,24 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
+
+        /* Animatie: de hoes groeit vanuit de bak naar de details (View Transitions API).
+           Browsers zonder deze techniek openen het venster gewoon zonder animatie. */
+        ::view-transition-group(platenhoes) {
+            animation-duration: 0.45s;
+            animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+            animation-duration: 0.3s;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            ::view-transition-group(*),
+            ::view-transition-old(*),
+            ::view-transition-new(*) {
+                animation: none !important;
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-burnt selection:text-paper overflow-x-hidden">
@@ -498,7 +516,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-18b (compacte werkbalk, statusschakelaar, nieuwe detailindeling)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-19 (animatie: hoes groeit naar de details)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -4165,7 +4183,7 @@
         // KLIK- & TOETSENBORD-DELEGATIE (GEEN INLINE onclick MET GEBRUIKERSDATA)
         // =====================================================================
         const UI_ACTIONS = {
-            'open-detail': (el) => openDetailModal(el.dataset.id),
+            'open-detail': (el) => openDetailAnimated(el.dataset.id, el),
             'toggle-purchased': (el) => togglePurchased(el.dataset.id, true),
             'set-status': (el) => setRecordStatus(el.dataset.id, el.dataset.status),
             'edit-record': (el) => openEditRecordModal(el.dataset.id),
@@ -4421,6 +4439,95 @@
             { name: 'bol.com', url: (q) => `https://www.bol.com/nl/nl/s/?searchtext=${plusEncode(q + ' lp vinyl')}` },
             { name: 'Marktplaats', url: (q) => `https://www.marktplaats.nl/q/${plusEncode(q + ' lp')}/` }
         ];
+
+        // =====================================================================
+        // ANIMATIE: HOES GROEIT VAN DE BAK NAAR DE DETAILS EN WEER TERUG
+        // =====================================================================
+        const COVER_TRANSITION_NAME = 'platenhoes';
+
+        function canAnimateCover() {
+            if (typeof document.startViewTransition !== 'function') return false;
+            return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        }
+
+        // Is het element (deels) zichtbaar, op het scherm en binnen een eventuele scrollcontainer?
+        function isElementVisible(el, clipEl) {
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return false;
+            const c = clipEl
+                ? clipEl.getBoundingClientRect()
+                : { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
+            return r.bottom > c.top && r.top < c.bottom && r.right > c.left && r.left < c.right;
+        }
+
+        function getCardCover(cardEl) {
+            if (!cardEl) return null;
+            const sleeve = cardEl.querySelector('.album-sleeve');
+            if (sleeve) return sleeve;
+            const img = cardEl.querySelector('img');
+            return img ? img.parentElement : null;
+        }
+
+        function findCardCover(recordId) {
+            const cards = document.querySelectorAll('[data-action="open-detail"]');
+            for (const card of cards) {
+                if (card.dataset.id === recordId) return getCardCover(card);
+            }
+            return null;
+        }
+
+        function getDetailCover() {
+            return document.querySelector('#detail-modal-body .detail-cover > div');
+        }
+
+        function openDetailAnimated(recordId, cardEl) {
+            const modal = document.getElementById('detail-modal');
+            const alreadyOpen = modal && !modal.classList.contains('hidden');
+            if (!canAnimateCover() || alreadyOpen) {
+                openDetailModal(recordId);
+                return;
+            }
+            const from = getCardCover(cardEl);
+            const morph = isElementVisible(from);
+            if (morph) from.style.viewTransitionName = COVER_TRANSITION_NAME;
+
+            let to = null;
+            const transition = document.startViewTransition(() => {
+                if (from) from.style.viewTransitionName = '';
+                openDetailModal(recordId);
+                const body = document.getElementById('detail-modal-body');
+                if (body) body.scrollTop = 0;
+                to = getDetailCover();
+                if (morph && to) to.style.viewTransitionName = COVER_TRANSITION_NAME;
+            });
+            transition.finished.finally(() => {
+                if (from) from.style.viewTransitionName = '';
+                if (to) to.style.viewTransitionName = '';
+            });
+        }
+
+        function closeDetailAnimated(closeNow) {
+            const modal = document.getElementById('detail-modal');
+            if (!modal || modal.classList.contains('hidden') || !canAnimateCover()) {
+                closeNow();
+                return;
+            }
+            const from = getDetailCover();
+            const to = findCardCover(state.activeDetailRecordId);
+            const morph = isElementVisible(from, document.getElementById('detail-modal-body')) && isElementVisible(to);
+            if (morph) from.style.viewTransitionName = COVER_TRANSITION_NAME;
+
+            const transition = document.startViewTransition(() => {
+                if (from) from.style.viewTransitionName = '';
+                closeNow();
+                if (morph) to.style.viewTransitionName = COVER_TRANSITION_NAME;
+            });
+            transition.finished.finally(() => {
+                if (from) from.style.viewTransitionName = '';
+                if (to) to.style.viewTransitionName = '';
+            });
+        }
 
         function openDetailModal(recordId) {
             const record = state.records.find(r => r.id === recordId);
@@ -4758,13 +4865,14 @@
 
             const closeAuthModal = () => document.getElementById('auth-modal').classList.add('hidden');
             const closeSearchModal = () => document.getElementById('search-modal').classList.add('hidden');
-            const closeDetailModal = () => {
+            const closeDetailModalNow = () => {
                 stopAudioPreview();
                 state.activeDetailRecordId = null;
                 const headerActions = document.getElementById('detail-header-actions');
                 if (headerActions) headerActions.classList.add('hidden');
                 document.getElementById('detail-modal').classList.add('hidden');
             };
+            const closeDetailModal = () => closeDetailAnimated(closeDetailModalNow);
             const closeManualModal = () => document.getElementById('manual-modal').classList.add('hidden');
 
             document.getElementById('detail-edit-header-btn').addEventListener('click', () => {
