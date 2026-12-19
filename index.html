@@ -12,9 +12,31 @@
         (function () {
             var KEY = 'platenbak-weergave';
             // Thema's: voeg hier later een naam toe, met een eigen CSS-blok [data-thema="..."] en kleuren voor de adresbalk.
-            var THEMAS = ['platenbak'];
+            var THEMAS = ['platenbak', 'bon', 'archief', 'binnenhoes'];
             var MODI = ['auto', 'licht', 'donker'];
-            var ADRESBALK = { platenbak: { licht: '#F7F2E7', donker: '#1C1815' } };
+            var ADRESBALK = {
+                platenbak: { licht: '#F7F2E7', donker: '#1C1815' },
+                bon: { licht: '#FBFAF6' },
+                archief: { licht: '#F2EFE8' },
+                binnenhoes: { licht: '#EEF0FB' }
+            };
+            // Welke thema's een donkere versie hebben. De rest blijft licht, ook als Donker gekozen is.
+            var HEEFT_DONKER = { platenbak: true };
+            // Letters per thema: alleen laden als dat thema gekozen wordt.
+            var LETTERS = {
+                bon: 'https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap',
+                archief: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,600;62..125,700;62..125,800&display=swap',
+                binnenhoes: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;600;700&display=swap'
+            };
+            function laadLetters(thema) {
+                var url = LETTERS[thema];
+                if (!url || document.querySelector('link[data-thema-letters="' + thema + '"]')) return;
+                var link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = url;
+                link.setAttribute('data-thema-letters', thema);
+                document.head.appendChild(link);
+            }
             var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
             function schoon(v) {
@@ -31,6 +53,7 @@
             var huidig = lees();
 
             function kleur() {
+                if (!HEEFT_DONKER[huidig.thema]) return 'licht';
                 if (huidig.modus === 'auto') return (mq && mq.matches) ? 'donker' : 'licht';
                 return huidig.modus;
             }
@@ -42,7 +65,8 @@
                 root.style.colorScheme = k === 'donker' ? 'dark' : 'light';
                 var meta = document.querySelector('meta[name="theme-color"]');
                 var kleuren = ADRESBALK[huidig.thema] || ADRESBALK.platenbak;
-                if (meta) meta.setAttribute('content', kleuren[k]);
+                if (meta) meta.setAttribute('content', kleuren[k] || kleuren.licht);
+                laadLetters(huidig.thema);
                 try {
                     document.dispatchEvent(new CustomEvent('weergave-gewijzigd', {
                         detail: { modus: huidig.modus, thema: huidig.thema, kleur: k }
@@ -53,7 +77,8 @@
             window.PlatenbakWeergave = {
                 THEMAS: THEMAS,
                 MODI: MODI,
-                get: function () { return { modus: huidig.modus, thema: huidig.thema, kleur: kleur() }; },
+                HEEFT_DONKER: HEEFT_DONKER,
+                get: function () { return { modus: huidig.modus, thema: huidig.thema, kleur: kleur(), heeftDonker: !!HEEFT_DONKER[huidig.thema] }; },
                 // Zet een nieuwe keuze (deels mag: { modus: 'donker' }). Bewaart op dit apparaat en past meteen toe.
                 zet: function (nieuw) {
                     huidig = schoon({
@@ -278,12 +303,122 @@
             --stamp-borrowed-bg: rgba(28, 24, 21, 0.94);
         }
 
-        /* Lichtere bijtekst (walnoot op 55-60%) haalt op donker geen 4,5:1; daar iets voller. */
-        [data-kleur="donker"] .text-walnut\/55,
-        [data-kleur="donker"] .text-walnut\/60,
-        [data-kleur="donker"] .placeholder\:text-walnut\/55::placeholder,
-        [data-kleur="donker"] .placeholder\:text-walnut\/60::placeholder {
+
+        /* ===== Thema's (alleen licht; donker komt misschien later) =====
+           Contrast nagerekend: tekst minimaal 4,5:1 op papier en karton, ook witte tekst op de actieknop. */
+        [data-thema="bon"] {
+            --c-paper: 251 250 246;        /* #FBFAF6 bonpapier */
+            --c-cardboard: 239 237 230;    /* #EFEDE6 */
+            --c-walnut: 61 61 61;          /* #3D3D3D */
+            --c-ink: 17 17 17;             /* #111111 */
+            --c-burnt: 181 9 0;            /* #B50900 kassarood, wit erop 6,7:1 */
+            --c-burnt-hover: 147 7 0;
+            --c-wanted: 181 9 0;
+            --c-mustard: 255 212 0;        /* #FFD400 prijsgeel */
+            --c-mustard-hover: 242 198 0;
+            --c-onmustard: 17 17 17;
+            --c-olive: 9 95 66;            /* #095F42 */
+            --c-vinyl: 17 17 17;
+            --dot: rgba(17, 17, 17, 0.05);
+            --shadow-rgb: 17, 17, 17;
+            --scroll-track: #EFEDE6; --scroll-thumb: #BDBDBD; --scroll-thumb-hover: #3D3D3D;
+            --stamp-bought-border: #095F42; --stamp-bought-text: #095F42; --stamp-bought-bg: rgba(251, 250, 246, 0.96);
+            --stamp-wanted-border: #B50900; --stamp-wanted-text: #B50900; --stamp-wanted-bg: rgba(251, 250, 246, 0.96);
+            --stamp-borrowed-border: #111111; --stamp-borrowed-text: #111111; --stamp-borrowed-bg: rgba(255, 212, 0, 0.96);
+            --font-sans: "Archivo Narrow", "Arial Narrow", sans-serif;
+            --font-serif: "Archivo Narrow", "Arial Narrow", sans-serif;
+            --font-mono: "Courier Prime", "Courier New", monospace;
+        }
+        [data-thema="archief"] {
+            --c-paper: 242 239 232;        /* #F2EFE8 archiefgrijs */
+            --c-cardboard: 230 226 217;    /* #E6E2D9 */
+            --c-walnut: 74 70 64;          /* #4A4640 */
+            --c-ink: 13 13 13;             /* #0D0D0D */
+            --c-burnt: 36 66 212;          /* #2442D4 archiefblauw, wit erop 6,5:1 */
+            --c-burnt-hover: 26 51 174;
+            --c-wanted: 192 34 26;         /* #C0221A */
+            --c-mustard: 255 204 0;        /* #FFCC00 */
+            --c-mustard-hover: 240 189 0;
+            --c-onmustard: 13 13 13;
+            --c-olive: 23 90 53;           /* #175A35 */
+            --c-vinyl: 13 13 13;
+            --dot: rgba(13, 13, 13, 0.06);
+            --shadow-rgb: 13, 13, 13;
+            --scroll-track: #E6E2D9; --scroll-thumb: #BDB9B0; --scroll-thumb-hover: #4A4640;
+            --stamp-bought-border: #175A35; --stamp-bought-text: #175A35; --stamp-bought-bg: rgba(242, 239, 232, 0.96);
+            --stamp-wanted-border: #C0221A; --stamp-wanted-text: #C0221A; --stamp-wanted-bg: rgba(242, 239, 232, 0.96);
+            --stamp-borrowed-border: #7A5600; --stamp-borrowed-text: #7A5600; --stamp-borrowed-bg: rgba(242, 239, 232, 0.96);
+            --font-sans: "Archivo", system-ui, sans-serif;
+            --font-serif: "Archivo", system-ui, sans-serif;
+            --font-mono: "Archivo", system-ui, sans-serif;
+        }
+        [data-thema="archief"] .font-serif { font-stretch: 112%; font-weight: 800; letter-spacing: -0.01em; }
+        [data-thema="archief"] .font-mono { font-stretch: 75%; font-weight: 700; }
+        [data-thema="binnenhoes"] {
+            --c-paper: 238 240 251;        /* #EEF0FB */
+            --c-cardboard: 255 255 255;    /* wit */
+            --c-walnut: 69 69 94;          /* #45455E */
+            --c-ink: 26 26 46;             /* #1A1A2E */
+            --c-burnt: 35 64 216;          /* #2340D8, licht erop 6,6:1 */
+            --c-burnt-hover: 26 50 176;
+            --c-wanted: 200 25 79;         /* #C8194F */
+            --c-mustard: 255 194 60;       /* #FFC23C */
+            --c-mustard-hover: 245 178 31;
+            --c-onmustard: 26 26 46;
+            --c-olive: 0 100 98;           /* #006462 */
+            --c-vinyl: 26 26 46;
+            --dot: rgba(35, 64, 216, 0.07);
+            --shadow-rgb: 26, 26, 46;
+            --scroll-track: #FFFFFF; --scroll-thumb: #C5C8E8; --scroll-thumb-hover: #45455E;
+            --stamp-bought-border: #006462; --stamp-bought-text: #006462; --stamp-bought-bg: rgba(255, 255, 255, 0.96);
+            --stamp-wanted-border: #C8194F; --stamp-wanted-text: #C8194F; --stamp-wanted-bg: rgba(255, 255, 255, 0.96);
+            --stamp-borrowed-border: #8A5300; --stamp-borrowed-text: #8A5300; --stamp-borrowed-bg: rgba(255, 255, 255, 0.96);
+            --font-sans: "Rubik", system-ui, sans-serif;
+            --font-serif: "Fredoka", "Rubik", sans-serif;
+            --font-mono: "Fredoka", "Rubik", sans-serif;
+        }
+
+        /* ===== Menu ===== */
+        .menu-switch {
+            appearance: none; -webkit-appearance: none;
+            width: 51px; height: 31px; border-radius: 9999px; margin: 0;
+            background: rgb(var(--c-walnut) / 0.28); position: relative; cursor: pointer;
+            transition: background-color .2s ease;
+        }
+        .menu-switch::after {
+            content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 9999px;
+            background: #FFFDF8; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s ease;
+        }
+        .menu-switch:checked { background: rgb(var(--c-olive)); }
+        .menu-switch:checked::after { transform: translateX(20px); }
+        .menu-switch:disabled { opacity: .45; cursor: not-allowed; }
+        .menu-switch:focus-visible { outline: 3px solid rgb(var(--c-burnt)); outline-offset: 2px; }
+        .thema-btn[aria-checked="true"] .thema-swatch { box-shadow: 0 0 0 3px rgb(var(--c-paper)), 0 0 0 5px rgb(var(--c-ink)); }
+        #auth-modal:not(.hidden) .menu-sheet { animation: menuSheetUp .32s cubic-bezier(.22, 1, .36, 1); }
+        @media (min-width: 640px) {
+            #auth-modal:not(.hidden) .menu-sheet { animation: menuFadeIn .2s ease-out; }
+        }
+        .menu-page.menu-in-fwd { animation: menuPageFwd .26s cubic-bezier(.22, 1, .36, 1); }
+        .menu-page.menu-in-back { animation: menuPageBack .26s cubic-bezier(.22, 1, .36, 1); }
+        @keyframes menuSheetUp { from { transform: translateY(100%); } to { transform: none; } }
+        @keyframes menuFadeIn { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+        @keyframes menuPageFwd { from { transform: translateX(36px); opacity: 0; } to { transform: none; opacity: 1; } }
+        @keyframes menuPageBack { from { transform: translateX(-36px); opacity: 0; } to { transform: none; opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+            #auth-modal:not(.hidden) .menu-sheet, .menu-page.menu-in-fwd, .menu-page.menu-in-back { animation: none; }
+            .menu-switch, .menu-switch::after { transition: none; }
+        }
+
+        /* Lichtere bijtekst (walnoot op 55-60%) haalt op donker en in de nieuwe thema's geen 4,5:1; daar iets voller. */
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .text-walnut\/55,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .text-walnut\/60,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/55::placeholder,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/60::placeholder {
             color: rgb(var(--c-walnut) / 0.8);
+        }
+        /* Nieuwe thema's: alle lichtere bijtekst iets voller, zodat ook kleine tekst 4,5:1 haalt. */
+        :is([data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) :is(.text-walnut\/70, .text-walnut\/75, .text-walnut\/80, .text-walnut\/55, .text-walnut\/60, footer) {
+            color: rgb(var(--c-walnut) / 0.92);
         }
         /* De plaat zelf is zwart: op een donkere ondergrond een dun randje zodat hij loskomt. */
         [data-kleur="donker"] .vinyl-disc {
@@ -490,12 +625,16 @@
                     </div>
                 </div>
 
-                <!-- Account & Instellingen knop -->
-                <button id="open-auth-btn" type="button" class="relative px-3 sm:px-3.5 py-1.5 rounded-xl bg-cardboard hover:bg-mustard/25 border border-walnut/30 text-ink font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0">
-                    <span id="auth-status-dot" class="w-2 h-2 rounded-full bg-walnut/40"></span>
-                    <span id="auth-btn-label" class="max-w-[115px] truncate">Inloggen</span>
-                    <span id="admin-unread-badge" class="hidden px-1.5 py-0.2 rounded-full bg-burnt text-paper font-mono text-[10px] font-bold leading-tight">0</span>
-                    <span id="plato-new-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-burnt border-2 border-paper" aria-label="Nieuwe Plato-aanbiedingen"></span>
+                <!-- Menuknop: rondje met je initiaal (uitgelogd: poppetje; in een gedeelde bak: "Eigen bak") -->
+                <button id="open-auth-btn" type="button" aria-label="Menu openen" class="relative w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer shrink-0">
+                    <span id="menu-btn-face" class="w-10 h-10 rounded-full bg-walnut text-paper border-2 border-walnut flex items-center justify-center font-serif font-bold text-lg leading-none">
+                        <span id="auth-btn-label" class="max-w-[115px] truncate">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+                        </span>
+                    </span>
+                    <span id="auth-status-dot" class="hidden"></span>
+                    <span id="admin-unread-badge" class="hidden absolute -bottom-1 -left-1 px-1.5 rounded-full bg-burnt text-paper font-mono text-[10px] font-bold leading-4 border-2 border-paper">0</span>
+                    <span id="plato-new-dot" class="hidden absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-burnt border-2 border-paper" aria-label="Nieuwe Plato-aanbiedingen"></span>
                 </button>
             </div>
 
@@ -671,160 +810,193 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-19c (donkere modus)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-19d (nieuw menu en thema's)</p>
     </footer>
 
     <!-- ===================================================================== -->
     <!-- MODAL 0: ACCOUNT (3 OVERZICHTELIJKE TABBLADEN WANNEER INGELOGD)     -->
     <!-- ===================================================================== -->
-    <div id="auth-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between">
-                <div>
-                    <h2 class="font-serif text-xl font-bold text-ink">Account &amp; Instellingen</h2>
-                    <p class="text-xs text-walnut mt-0.5">Profiel, volgen, delen en back-ups</p>
-                </div>
-                <button id="close-auth-modal" type="button" aria-label="Sluiten" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
+    <!-- ===================================================================== -->
+    <!-- MENU: hoofdmenu met subpagina's (op de telefoon een paneel van onderen) -->
+    <!-- ===================================================================== -->
+    <div id="auth-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+        <div class="menu-sheet relative bg-paper border-2 border-b-0 sm:border-b-2 border-walnut/30 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[92vh] sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="sm:hidden absolute top-1.5 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-walnut/25" aria-hidden="true"></div>
+            <div class="flex items-center gap-1 px-2 pt-3 pb-1 sm:pt-2.5">
+                <button type="button" id="menu-back-btn" data-menu-back class="hidden min-h-[44px] pl-1 pr-2 rounded-xl flex items-center gap-0.5 text-walnut font-semibold text-sm hover:bg-walnut/10 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 5l-7 7 7 7"/></svg>
+                    <span>Menu</span>
+                </button>
+                <span class="flex-1"></span>
+                <button id="close-auth-modal" type="button" aria-label="Sluiten" class="w-11 h-11 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
+            <h2 id="menu-title" tabindex="-1" class="px-5 pb-2 font-serif text-[28px] leading-tight font-bold text-ink outline-none">Menu</h2>
 
-            <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
-                <!-- Plato-aanbiedingen: één regel, opent de lijst -->
-                <button type="button" id="plato-menu-row" class="hidden w-full flex items-center gap-3 p-3 rounded-2xl bg-cardboard/70 hover:bg-mustard/20 border border-walnut/20 text-left transition cursor-pointer">
-                    <span class="relative w-9 h-9 rounded-full bg-vinyl flex items-center justify-center shrink-0 border-2 border-walnut">
-                        <span class="w-3 h-3 rounded-full bg-mustard"></span>
-                        <span id="plato-menu-dot" class="hidden absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-burnt border-2 border-paper"></span>
-                    </span>
-                    <span class="min-w-0 flex-1">
-                        <span id="plato-menu-text" class="block text-sm font-semibold text-ink leading-snug">Aanbiedingen bij Plato</span>
-                        <span id="plato-menu-sub" class="block text-[11px] text-walnut/80 mt-0.5"></span>
-                    </span>
-                    <svg class="w-4 h-4 text-walnut shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg>
-                </button>
+            <div id="menu-pages" class="overflow-y-auto overflow-x-hidden flex-1 overscroll-contain">
 
-                <!-- Weergave: licht / donker / automatisch. Thema's komen hier later bij (rondjes onder de segmentknop). -->
-                <section id="weergave-section" class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2.5" aria-labelledby="weergave-title">
-                    <p id="weergave-title" class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Weergave</p>
-                    <div role="radiogroup" aria-labelledby="weergave-title" class="grid grid-cols-3 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
-                        <button type="button" role="radio" aria-checked="false" data-weergave-modus="licht" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-                            <span>Licht</span>
-                        </button>
-                        <button type="button" role="radio" aria-checked="false" data-weergave-modus="donker" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg>
-                            <span>Donker</span>
-                        </button>
-                        <button type="button" role="radio" aria-checked="false" data-weergave-modus="auto" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M10.5 18.5h3"/></svg>
-                            <span>Automatisch</span>
+                <!-- Hoofdmenu -->
+                <section data-menu-page="main" class="menu-page px-4 pt-1 pb-6 space-y-5">
+                    <div id="auth-logged-in-view" class="hidden">
+                        <button type="button" data-menu-go="account" class="w-full flex items-center gap-3.5 p-3.5 rounded-2xl bg-cardboard/70 border border-walnut/15 text-left hover:bg-cardboard transition cursor-pointer">
+                            <span id="menu-avatar" class="w-12 h-12 rounded-full bg-walnut text-paper font-serif font-bold text-xl flex items-center justify-center shrink-0" aria-hidden="true">?</span>
+                            <span class="min-w-0 flex-1">
+                                <span id="menu-profile-name" class="block text-base font-bold text-ink truncate"></span>
+                                <span class="flex items-center gap-1.5 text-xs text-walnut/85 mt-0.5"><span class="w-2 h-2 rounded-full bg-olive shrink-0"></span>Je bak staat in je account</span>
+                            </span>
+                            <svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg>
                         </button>
                     </div>
-                    <p id="weergave-uitleg" class="text-xs text-walnut/85" aria-live="polite"></p>
+                    <div id="auth-logged-out-view" class="p-4 rounded-2xl bg-cardboard/70 border border-walnut/15 space-y-3">
+                        <p class="font-serif text-xl font-bold text-ink leading-snug">Je bak op al je apparaten</p>
+                        <p class="text-sm text-walnut/85">Log in, dan staat je bak in je account en kun je hem delen en anderen volgen.</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-menu-login="login" class="min-h-[44px] px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-sm transition cursor-pointer">Inloggen</button>
+                            <button type="button" data-menu-login="register" class="min-h-[44px] px-3 rounded-xl bg-paper hover:bg-cardboard border border-walnut/30 text-ink font-semibold text-sm transition cursor-pointer">Account maken</button>
+                        </div>
+                    </div>
+
+                    <!-- Plato bovenaan: alleen als er iets nieuws is -->
+                    <button type="button" id="plato-menu-row" class="hidden w-full flex items-center gap-3 p-3.5 rounded-2xl bg-mustard/25 hover:bg-mustard/35 border border-mustard text-left transition cursor-pointer">
+                        <span class="relative w-9 h-9 rounded-full bg-vinyl flex items-center justify-center shrink-0">
+                            <span class="w-3 h-3 rounded-full bg-mustard"></span>
+                            <span id="plato-menu-dot" class="hidden absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-burnt border-2 border-paper"></span>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span id="plato-menu-text" class="block text-[15px] font-bold text-ink leading-snug">Aanbiedingen bij Plato</span>
+                            <span id="plato-menu-sub" class="block text-xs text-walnut/85 mt-0.5"></span>
+                        </span>
+                        <svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+
+                    <div><p class="mb-1.5 ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Mijn bak</p><div class="rounded-2xl bg-cardboard/70 border border-walnut/15 overflow-hidden divide-y divide-walnut/10"><button type="button" data-menu-go="delen" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer menu-in-only"><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13"/></svg></span><span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold text-ink leading-snug">Delen en privacy</span><span id="menu-sub-delen" class="block text-xs text-walnut/85 mt-0.5"></span></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button><button type="button" data-menu-go="volgen" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer menu-in-only"><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg></span><span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold text-ink leading-snug">Bakken die ik volg</span><span id="menu-sub-volgen" class="block text-xs text-walnut/85 mt-0.5"></span></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button><button type="button" id="copy-whatsapp-guest-btn" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer menu-out-only"><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"/></svg></span><span class="min-w-0 flex-1"><span id="copy-whatsapp-guest-label" class="block text-[15px] font-semibold text-ink leading-snug">Kopieer huidige lijst voor WhatsApp</span></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button><button type="button" data-menu-go="backup" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer "><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16v13H4zM2 4h20v3H2zM10 11h4"/></svg></span><span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold text-ink leading-snug">Back-up</span><span class="block text-xs text-walnut/85 mt-0.5">Download of zet een back-up terug</span></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button><button type="button" id="plato-menu-row-plain" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer hidden"><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12V4a1 1 0 011-1h8l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/></svg></span><span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold text-ink leading-snug">Aanbiedingen bij Plato</span><span id="plato-menu-plain-sub" class="block text-xs text-walnut/85 mt-0.5"></span></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button></div></div>
+                    <div><p class="mb-1.5 ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Instellingen</p><div class="rounded-2xl bg-cardboard/70 border border-walnut/15 overflow-hidden divide-y divide-walnut/10"><button type="button" data-menu-go="weergave" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer "><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold text-ink leading-snug">Weergave</span><span id="menu-sub-weergave" class="block text-xs text-walnut/85 mt-0.5"></span></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button></div></div>
+                    <div><p class="mb-1.5 ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Over De Platenbak</p><div class="rounded-2xl bg-cardboard/70 border border-walnut/15 overflow-hidden divide-y divide-walnut/10"><button type="button" data-menu-go="review" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer "><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span><span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold text-ink leading-snug">Review of tip voor de maker</span><span id="menu-sub-review" class="block text-xs text-walnut/85 mt-0.5"></span></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button><button type="button" data-menu-go="inbox" id="admin-menu-row" class="menu-row w-full flex items-center gap-3 min-h-[60px] px-3.5 py-2 text-left hover:bg-walnut/5 transition cursor-pointer hidden"><span class="w-9 h-9 rounded-xl bg-walnut/10 text-walnut flex items-center justify-center shrink-0"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5"/></svg></span><span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold text-ink leading-snug">Ingestuurde reviews</span><span class="block text-xs text-walnut/85 mt-0.5">Alleen zichtbaar voor jou</span></span><span id="admin-menu-badge" class="hidden px-2 py-0.5 rounded-full bg-burnt text-paper font-mono text-[11px] font-bold"></span><svg class="w-4 h-4 text-walnut/70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg></button></div></div>
                 </section>
 
-                <!-- Weergave wanneer ingelogd (3 tabbladen) -->
-                <div id="auth-logged-in-view" class="hidden space-y-4">
-                    <div class="grid grid-cols-3 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
-                        <button type="button" data-account-tab="share" class="account-tab-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-walnut text-paper transition cursor-pointer truncate">
-                            Profiel &amp; Delen
-                        </button>
-                        <button type="button" data-account-tab="follow" class="account-tab-btn py-1.5 px-2 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer truncate">
-                            Volgen
-                        </button>
-                        <button type="button" data-account-tab="backup" class="account-tab-btn py-1.5 px-2 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer truncate">
-                            Back-up &amp; Tips
-                        </button>
-                    </div>
-
-                    <!-- Tab 1: Profiel, Privacy & Delen -->
-                    <div id="account-panel-share" class="account-panel space-y-4">
-                        <div class="p-4 rounded-2xl bg-cardboard/70 border border-walnut/20 space-y-3">
-                            <div>
-                                <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Ingelogd als</p>
-                                <p id="auth-user-email" class="text-xs text-walnut mt-0.5 break-all"></p>
-                                <p id="auth-cloud-state" class="text-xs text-olive font-medium mt-1">Verbonden met Cloud Firestore</p>
+                <!-- Account -->
+                <section data-menu-page="account" class="menu-page hidden px-4 pt-1 pb-6 space-y-5">
+                    <div class="rounded-2xl bg-cardboard/70 border border-walnut/15 divide-y divide-walnut/10">
+                        <div class="p-4">
+                            <p class="text-xs text-walnut/85">Ingelogd als</p>
+                            <p id="auth-user-email" class="text-[15px] font-semibold text-ink break-all mt-0.5"></p>
+                            <p id="auth-cloud-state" class="text-xs text-walnut font-semibold mt-1">Verbonden met Cloud Firestore</p>
+                        </div>
+                        <form id="profile-name-form" class="p-4">
+                            <label for="profile-display-name" class="block text-xs text-walnut/85 mb-1.5">Naam die anderen zien</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="profile-display-name" maxlength="32" placeholder="Jouw naam..." class="flex-1 min-w-0 min-h-[44px] px-3 bg-paper border border-walnut/30 rounded-xl text-base text-ink placeholder:text-walnut/55 focus:outline-none focus:border-burnt">
+                                <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-sm transition cursor-pointer shrink-0">Opslaan</button>
                             </div>
-                            <form id="profile-name-form" class="pt-2 border-t border-walnut/15">
-                                <label class="block text-[11px] font-bold uppercase tracking-wider text-walnut mb-1">Gebruikersnaam</label>
-                                <div class="flex gap-2">
-                                    <input type="text" id="profile-display-name" maxlength="32" placeholder="Jouw naam..." class="flex-1 px-3 py-1.5 bg-paper border border-walnut/30 rounded-xl text-base sm:text-sm text-ink focus:outline-none focus:border-burnt">
-                                    <button type="submit" class="px-3 py-1.5 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer shrink-0">
-                                        Opslaan
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+                        </form>
+                    </div>
+                    <div id="local-merge-prompt" class="hidden p-4 rounded-2xl bg-mustard/20 border border-mustard text-ink space-y-3">
+                        <p class="text-sm font-semibold">Er staan nog <span id="local-merge-count">0</span> platen alleen op dit apparaat.</p>
+                        <button type="button" id="merge-local-to-cloud-btn" class="w-full min-h-[44px] px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-bold text-sm transition cursor-pointer">Zet ze in mijn account</button>
+                    </div>
+                    <button type="button" id="logout-btn" class="w-full min-h-[48px] rounded-xl text-wanted font-bold text-base hover:bg-wanted/10 transition cursor-pointer">Uitloggen</button>
+                </section>
 
-                        <div id="local-merge-prompt" class="hidden p-3.5 rounded-2xl bg-mustard/20 border border-mustard text-ink text-xs space-y-2.5">
-                            <p class="font-semibold">Je hebt ook lokaal opgeslagen platen op dit apparaat (<span id="local-merge-count">0</span>).</p>
-                            <button type="button" id="merge-local-to-cloud-btn" class="w-full py-2 px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-bold text-xs transition cursor-pointer">
-                                Zet lokale platen over naar cloud-account
-                            </button>
-                        </div>
-
-                        <!-- Privacy -->
-                        <div class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2.5">
-                            <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Privacy</p>
-                            <label class="flex items-start gap-2.5 cursor-pointer select-none">
-                                <input type="checkbox" id="privacy-share-toggle" class="mt-0.5 w-4 h-4 accent-olive rounded cursor-pointer shrink-0" checked>
-                                <span class="text-xs">
-                                    <span class="block text-sm font-semibold text-ink">Mijn platenbak is deelbaar en volgbaar</span>
-                                    <span class="block text-walnut/85 mt-0.5">Uit: je deellink werkt niet meer, de gedeelde kopie wordt verwijderd en niemand kan je bak bekijken of volgen. Wie je al volgde, ziet geen wijzigingen meer.</span>
+                <!-- Delen en privacy -->
+                <section data-menu-page="delen" class="menu-page hidden px-4 pt-1 pb-6 space-y-5">
+                    <div class="p-4 rounded-2xl bg-cardboard/70 border border-walnut/15 space-y-2.5">
+                        <button type="button" id="copy-share-link-btn" class="w-full min-h-[46px] px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>
+                            <span id="copy-share-link-label">Kopieer deellink</span>
+                        </button>
+                        <button type="button" id="copy-whatsapp-list-btn" class="w-full min-h-[46px] px-3 rounded-xl bg-paper hover:bg-cardboard border border-walnut/30 text-ink font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                            <span id="copy-whatsapp-list-label">Kopieer voor WhatsApp</span>
+                        </button>
+                        <p class="text-xs text-walnut/85 px-1">Met de deellink kunnen anderen je bak bekijken, niet bewerken.</p>
+                    </div>
+                    <div>
+                        <p class="mb-1.5 ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Wie mag wat zien</p>
+                        <div class="rounded-2xl bg-cardboard/70 border border-walnut/15 divide-y divide-walnut/10">
+                            <label class="flex items-start gap-3 p-4 cursor-pointer select-none">
+                                <span class="flex-1 min-w-0">
+                                    <span class="block text-[15px] font-semibold text-ink">Bak is deelbaar en volgbaar</span>
+                                    <span class="block text-xs text-walnut/85 mt-1">Uit: je deellink werkt niet meer en wie je volgt, ziet geen wijzigingen meer.</span>
                                 </span>
+                                <input type="checkbox" id="privacy-share-toggle" class="menu-switch shrink-0" checked>
                             </label>
-                            <label class="flex items-start gap-2.5 cursor-pointer select-none pt-2.5 border-t border-walnut/15">
-                                <input type="checkbox" id="privacy-notes-toggle" class="mt-0.5 w-4 h-4 accent-olive rounded cursor-pointer shrink-0">
-                                <span class="text-xs">
-                                    <span class="block text-sm font-semibold text-ink">Toon mijn notities in de gedeelde bak</span>
-                                    <span class="block text-walnut/85 mt-0.5">Aan: notities zoals "max. € 25" of "cadeautip" zijn zichtbaar voor iedereen met je link. Namen bij geleende platen worden nooit gedeeld.</span>
+                            <label class="flex items-start gap-3 p-4 cursor-pointer select-none">
+                                <span class="flex-1 min-w-0">
+                                    <span class="block text-[15px] font-semibold text-ink">Notities tonen</span>
+                                    <span class="block text-xs text-walnut/85 mt-1">Zoals "max. € 25" of "cadeautip". Namen bij geleende platen worden nooit gedeeld.</span>
                                 </span>
+                                <input type="checkbox" id="privacy-notes-toggle" class="menu-switch shrink-0">
                             </label>
                         </div>
-
-                        <!-- Collectie Delen (Link + WhatsApp/Tekst) -->
-                        <div class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2.5">
-                            <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Collectie delen</p>
-                            <p class="text-xs text-walnut/85">Deel een alleen-lezen link naar jouw platenbak of kopieer een overzicht voor WhatsApp.</p>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                                <button type="button" id="copy-share-link-btn" class="py-2 px-3 rounded-xl bg-paper hover:bg-mustard/20 border border-walnut/30 text-ink font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                    <svg class="w-3.5 h-3.5 text-burnt shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                                    </svg>
-                                    <span id="copy-share-link-label">Kopieer deellink</span>
-                                </button>
-                                <button type="button" id="copy-whatsapp-list-btn" class="py-2 px-3 rounded-xl bg-paper hover:bg-mustard/20 border border-walnut/30 text-ink font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                    <svg class="w-3.5 h-3.5 text-olive shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
-                                    </svg>
-                                    <span id="copy-whatsapp-list-label">Kopieer voor WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
                     </div>
+                </section>
 
-                    <!-- Tab 2: Bakken volgen -->
-                    <div id="account-panel-follow" class="account-panel hidden space-y-4">
-                        <div class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2.5">
-                            <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Een bak volgen</p>
-                            <p class="text-xs text-walnut/85">Plak een deellink. Op je startpagina zie je daarna wanneer er iets in die bak verandert.</p>
+                <!-- Bakken die ik volg -->
+                <section data-menu-page="volgen" class="menu-page hidden px-4 pt-1 pb-6 space-y-5">
+                    <div id="followed-list" class="hidden space-y-2"></div>
+                    <div class="p-4 rounded-2xl bg-cardboard/70 border border-walnut/15 space-y-2.5">
+                        <p id="follow-form-title" class="text-[15px] font-semibold text-ink">Een bak volgen</p>
+                        <p class="text-xs text-walnut/85">Plak een deellink. Op je startpagina zie je daarna wanneer er iets in die bak verandert.</p>
                             <form id="follow-link-form" class="flex gap-2">
-                                <input type="text" id="follow-link-input" placeholder="Plak hier een deellink..." autocomplete="off" class="flex-1 min-w-0 px-3 py-1.5 bg-paper border border-walnut/30 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:border-burnt">
-                                <button type="submit" class="px-3 py-1.5 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer shrink-0">Volg</button>
+                                <input type="text" id="follow-link-input" placeholder="Plak hier een deellink..." autocomplete="off" class="flex-1 min-w-0 min-h-[44px] px-3 bg-paper border border-walnut/30 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:border-burnt">
+                                <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-sm transition cursor-pointer shrink-0">Volg</button>
                             </form>
-                            <div id="followed-list" class="hidden pt-2 mt-1 border-t border-walnut/15 space-y-1.5"></div>
+                    </div>
+                </section>
+
+                <!-- Back-up -->
+                <section data-menu-page="backup" class="menu-page hidden px-4 pt-1 pb-6 space-y-5">
+                    <div id="backup-section" class="p-4 rounded-2xl bg-cardboard/70 border border-walnut/15 space-y-3">
+                        <p class="text-sm text-walnut/85">Bewaar je hele bak als bestand (JSON), of zet een eerder bewaarde back-up terug.</p>
+                        <div class="grid grid-cols-1 gap-2">
+                            <button type="button" id="export-btn" class="min-h-[46px] px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                <span>Download back-up</span>
+                            </button>
+                            <label id="import-label-btn" class="min-h-[46px] px-3 rounded-xl bg-paper hover:bg-cardboard border border-walnut/30 text-ink font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                <span>Zet back-up terug</span>
+                                <input type="file" id="import-input" accept=".json" class="hidden">
+                            </label>
                         </div>
                     </div>
+                </section>
 
-                    <!-- Tab 3: Back-up & Feedback -->
-                    <div id="account-panel-backup" class="account-panel hidden space-y-4">
-                        <!-- Feedback & Review achterlaten -->
-                        <div class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2.5">
-                            <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Review of tip voor de maker</p>
-                            <p class="text-xs text-walnut/85">Wat vind je van De Platenbak of mis je nog iets? Laat een bericht achter.</p>
-                            <form id="app-feedback-form" class="space-y-2.5 pt-1">
+                <!-- Weergave: licht/donker en thema -->
+                <section data-menu-page="weergave" id="weergave-section" class="menu-page hidden px-4 pt-1 pb-6 space-y-5">
+                    <div>
+                        <p id="weergave-title" class="mb-1.5 ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Licht of donker</p>
+                        <div class="rounded-2xl bg-cardboard/70 border border-walnut/15 p-2.5 space-y-2">
+                            <div role="radiogroup" aria-labelledby="weergave-title" class="grid grid-cols-3 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
+                                <button type="button" role="radio" aria-checked="false" data-weergave-modus="licht" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Licht</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-modus="donker" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Donker</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-modus="auto" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M10.5 18.5h3"/></svg><span>Automatisch</span></button>
+                            </div>
+                            <p id="weergave-uitleg" class="text-xs text-walnut/85 px-1.5 pb-1" aria-live="polite"></p>
+                        </div>
+                    </div>
+                    <div>
+                        <p id="thema-title" class="mb-1.5 ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Thema</p>
+                        <div class="rounded-2xl bg-cardboard/70 border border-walnut/15 p-3 space-y-3">
+                            <div role="radiogroup" aria-labelledby="thema-title" class="grid grid-cols-4 gap-1">
+                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="platenbak" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#F7F2E7 0 50%, #D95D39 50% 75%, #3A2E28 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenbak</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="bon" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#FBFAF6 0 50%, #B50900 50% 75%, #FFD400 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenzaak-bon</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="archief" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#F2EFE8 0 50%, #2442D4 50% 75%, #0D0D0D 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Hoes&shy;archief</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="binnenhoes" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#EEF0FB 0 50%, #2340D8 50% 75%, #FF6F9C 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Binnenhoes</span></button>
+                            </div>
+                            <p class="text-xs text-walnut/85 px-1">Een thema verandert de kleuren en letters. Hoezen blijven altijd op volle kleur.</p>
+                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Platenzaak-bon, Hoesarchief en Binnenhoes hebben (nog) geen donkere modus. Kies je er een, dan blijft de app licht.</span></p>
+                        </div>
+                    </div>
+                    <p class="text-xs text-walnut/85 px-1.5" id="weergave-opslag"></p>
+                </section>
+
+                <!-- Review of tip -->
+                <section data-menu-page="review" class="menu-page hidden px-4 pt-1 pb-6 space-y-5">
+                    <div class="p-4 rounded-2xl bg-cardboard/70 border border-walnut/15 space-y-3 menu-in-only">
+                        <p class="text-sm text-walnut/85">Wat vind je van De Platenbak, of mis je nog iets? Laat een bericht achter.</p>
+                        <form id="app-feedback-form" class="space-y-3">
                                 <div class="flex items-center gap-1" id="feedback-stars-container" role="radiogroup" aria-label="Sterrenbeoordeling">
                                     <button type="button" data-star="1" class="feedback-star-btn text-2xl leading-none text-mustard hover:scale-110 transition cursor-pointer" title="1 ster">★</button>
                                     <button type="button" data-star="2" class="feedback-star-btn text-2xl leading-none text-mustard hover:scale-110 transition cursor-pointer" title="2 sterren">★</button>
@@ -833,15 +1005,21 @@
                                     <button type="button" data-star="5" class="feedback-star-btn text-2xl leading-none text-mustard hover:scale-110 transition cursor-pointer" title="5 sterren">★</button>
                                     <span id="feedback-rating-label" class="ml-2 text-xs font-mono text-walnut/80">5 / 5</span>
                                 </div>
-                                <textarea id="feedback-message" rows="2" maxlength="600" required placeholder="Schrijf hier je review, idee of bug..." class="w-full px-3 py-2 bg-paper border border-walnut/30 rounded-xl text-base sm:text-xs text-ink placeholder:text-walnut/55 focus:outline-none focus:border-burnt"></textarea>
-                                <button type="submit" id="feedback-submit-btn" class="w-full py-2 px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-xs transition cursor-pointer">
+                                <textarea id="feedback-message" rows="3" maxlength="600" required placeholder="Schrijf hier je review, idee of bug..." class="w-full px-3 py-2 bg-paper border border-walnut/30 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:border-burnt"></textarea>
+                                <button type="submit" id="feedback-submit-btn" class="w-full min-h-[44px] px-3 rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-sm transition cursor-pointer">
                                     Verstuur feedback
                                 </button>
-                            </form>
-                        </div>
+                        </form>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-cardboard/70 border border-walnut/15 space-y-3 menu-out-only">
+                        <p class="text-sm text-walnut/85">Log in om een review of tip achter te laten.</p>
+                        <button type="button" data-menu-login="login" class="w-full min-h-[44px] rounded-xl bg-walnut hover:bg-ink text-paper font-semibold text-sm transition cursor-pointer">Inloggen</button>
+                    </div>
+                </section>
 
-                        <!-- Beheerders-inbox (alleen zichtbaar voor beheerder-UID) -->
-                        <div id="admin-feedback-inbox" class="hidden p-4 rounded-2xl bg-mustard/15 border border-mustard/60 space-y-3">
+                <!-- Ingestuurde reviews (beheerder) -->
+                <section data-menu-page="inbox" class="menu-page hidden px-4 pt-1 pb-6 space-y-5">
+                        <div id="admin-feedback-inbox" class="hidden p-4 rounded-2xl bg-cardboard/70 border border-walnut/15 space-y-3">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="font-mono text-[11px] uppercase tracking-wider text-ink font-bold">
                                     Ingestuurde reviews (<span id="admin-feedback-total">0</span>)
@@ -850,48 +1028,18 @@
                                     0 nieuw
                                 </span>
                             </div>
-                            <div id="admin-feedback-list" class="space-y-2.5 max-h-60 overflow-y-auto pr-0.5">
+                            <div id="admin-feedback-list" class="space-y-2.5">
                                 <!-- Berichten worden hier geladen -->
                             </div>
                         </div>
+                </section>
 
-                        <!-- Back-up & Herstel -->
-                        <div id="backup-section" class="p-4 rounded-2xl bg-cardboard/50 border border-walnut/20 space-y-2">
-                            <p class="font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Lokale Back-up (JSON)</p>
-                            <div class="grid grid-cols-2 gap-2">
-                                <button type="button" id="export-btn" class="py-2 px-3 rounded-xl bg-paper hover:bg-cardboard border border-walnut/25 text-walnut font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                                    </svg>
-                                    <span>Download back-up</span>
-                                </button>
-                                <label id="import-label-btn" class="py-2 px-3 rounded-xl bg-paper hover:bg-cardboard border border-walnut/25 text-walnut font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-                                    </svg>
-                                    <span>Herstel back-up</span>
-                                    <input type="file" id="import-input" accept=".json" class="hidden">
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <button type="button" id="logout-btn" class="w-full py-2.5 px-4 rounded-xl bg-burnt hover:bg-burnt-hover text-paper font-bold text-sm transition cursor-pointer">
-                        Uitloggen
-                    </button>
-                </div>
-
-                <!-- Weergave wanneer uitgelogd: Inloggen / Registreren -->
-                <div id="auth-logged-out-view" class="space-y-4">
+                <!-- Inloggen / account maken -->
+                <section data-menu-page="login" class="menu-page hidden px-4 pt-1 pb-6 space-y-4">
                     <div class="grid grid-cols-2 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
-                        <button type="button" id="tab-login-btn" class="py-1.5 rounded-lg text-xs font-bold bg-walnut text-paper transition cursor-pointer">
-                            Inloggen
-                        </button>
-                        <button type="button" id="tab-register-btn" class="py-1.5 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer">
-                            Account maken
-                        </button>
+                        <button type="button" id="tab-login-btn" class="py-1.5 rounded-lg text-xs font-bold bg-walnut text-paper transition cursor-pointer">Inloggen</button>
+                        <button type="button" id="tab-register-btn" class="py-1.5 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer">Account maken</button>
                     </div>
-
                     <form id="auth-form" class="space-y-3.5">
                         <div id="register-username-field" class="hidden">
                             <label class="block text-xs font-bold uppercase tracking-wider text-walnut mb-1">Gebruikersnaam</label>
@@ -910,13 +1058,7 @@
                             Inloggen
                         </button>
                     </form>
-
-                    <div class="pt-2 border-t border-walnut/15">
-                        <button type="button" id="copy-whatsapp-guest-btn" class="w-full py-2 px-3 rounded-xl bg-cardboard/70 hover:bg-cardboard border border-walnut/25 text-ink font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                            <span id="copy-whatsapp-guest-label">Kopieer huidige lijst voor WhatsApp</span>
-                        </button>
-                    </div>
-                </div>
+                </section>
             </div>
         </div>
     </div>
@@ -1410,6 +1552,7 @@
             if (!isAdminUser()) {
                 if (badge) badge.classList.add('hidden');
                 if (inboxSection) inboxSection.classList.add('hidden');
+                if (typeof renderMenu === 'function') renderMenu();
                 return;
             }
 
@@ -1427,6 +1570,7 @@
                 }
             }
 
+            if (typeof renderMenu === 'function') renderMenu();
             if (totalEl) totalEl.textContent = String(items.length);
             if (unreadPill) {
                 if (unreadCount > 0) {
@@ -1629,6 +1773,7 @@
             const mergeCountEl = document.getElementById('local-merge-count');
 
             syncReadOnlyShellUI();
+            renderMenu();
 
             if (cloudState.sharedViewUid) {
                 const owner = cloudState.sharedOwnerName || 'Gedeelde platenbak';
@@ -1637,8 +1782,7 @@
                     statusLabel.textContent = 'Alleen-lezen weergave';
                     statusLabel.classList.remove('hidden');
                 }
-                authBtnLabel.textContent = 'Eigen bak';
-                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-mustard';
+                setMenuButton('tekst', 'Eigen bak');
                 return;
             }
 
@@ -1649,15 +1793,14 @@
                     statusLabel.textContent = '';
                     statusLabel.classList.add('hidden');
                 }
-                authBtnLabel.textContent = 'Menu';
-                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-olive';
+                setMenuButton('initiaal', displayName);
                 if (footerInfo) {
                     footerInfo.textContent = `De Platenbak • Gesynchroniseerd via Cloud Firestore (${displayName}) • iTunes & MusicBrainz`;
                 }
                 if (loggedInView && loggedOutView) {
                     loggedInView.classList.remove('hidden');
                     loggedOutView.classList.add('hidden');
-                    userEmailEl.textContent = `${displayName} (${cloudState.user.email || ''})`;
+                    userEmailEl.textContent = cloudState.user.email || displayName;
                     if (profileNameInput && document.activeElement !== profileNameInput) {
                         profileNameInput.value = displayName;
                     }
@@ -1679,8 +1822,7 @@
                     statusLabel.textContent = '';
                     statusLabel.classList.add('hidden');
                 }
-                authBtnLabel.textContent = 'Inloggen';
-                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-walnut/40';
+                setMenuButton('gast');
                 if (footerInfo) {
                     footerInfo.textContent = 'De Platenbak • Gegevens worden lokaal & via Cloud Firestore bewaard • iTunes & MusicBrainz';
                 }
@@ -1859,7 +2001,7 @@
                         renderFollowedList();
                         updateCloudStatusUI();
                         if (cloudState.pendingFollowUid) {
-                            document.getElementById('auth-modal').classList.remove('hidden');
+                            openMenu('login');
                             showToast('Log in of maak een account om deze platenbak te volgen.', 'info');
                         }
                     }
@@ -2046,6 +2188,117 @@
             }
         }
 
+
+        // ===== Menu: hoofdmenu met subpagina's =====
+        const MENU_TITELS = {
+            main: 'Menu', account: 'Account', delen: 'Delen en privacy', volgen: 'Bakken die ik volg',
+            backup: 'Back-up', weergave: 'Weergave', review: 'Review of tip', inbox: 'Ingestuurde reviews', login: 'Inloggen'
+        };
+        const THEMA_NAMEN = { platenbak: 'Platenbak', bon: 'Platenzaak-bon', archief: 'Hoesarchief', binnenhoes: 'Binnenhoes' };
+        const MODUS_NAMEN = { auto: 'Automatisch', licht: 'Licht', donker: 'Donker' };
+        let menuPagina = 'main';
+
+        function menuGo(pagina, richting = 'fwd') {
+            if (!MENU_TITELS[pagina]) pagina = 'main';
+            if (pagina === 'login' && cloudState.user) pagina = 'main';
+            menuPagina = pagina;
+            document.querySelectorAll('#auth-modal .menu-page').forEach((sec) => {
+                const actief = sec.dataset.menuPage === pagina;
+                sec.classList.toggle('hidden', !actief);
+                sec.classList.remove('menu-in-fwd', 'menu-in-back');
+                if (actief && richting !== 'geen') {
+                    void sec.offsetWidth;
+                    sec.classList.add(richting === 'back' ? 'menu-in-back' : 'menu-in-fwd');
+                }
+            });
+            const titel = document.getElementById('menu-title');
+            if (titel) titel.textContent = MENU_TITELS[pagina];
+            const terug = document.getElementById('menu-back-btn');
+            if (terug) terug.classList.toggle('hidden', pagina === 'main');
+            const pages = document.getElementById('menu-pages');
+            if (pages) pages.scrollTop = 0;
+            if (pagina === 'login') setAuthModalTab(cloudState.authMode === 'register' ? 'register' : 'login');
+            if (richting !== 'geen' && titel) titel.focus({ preventScroll: true });
+        }
+
+        function openMenu(pagina = 'main') {
+            updateCloudStatusUI();
+            renderWeergaveControl();
+            renderMenu();
+            document.getElementById('auth-modal').classList.remove('hidden');
+            menuGo(pagina, 'geen');
+            const titel = document.getElementById('menu-title');
+            if (titel) titel.focus({ preventScroll: true });
+        }
+
+        function setMenuButton(soort, tekst = '') {
+            const btn = document.getElementById('open-auth-btn');
+            const face = document.getElementById('menu-btn-face');
+            const label = document.getElementById('auth-btn-label');
+            if (!btn || !face || !label) return;
+            if (soort === 'tekst') {
+                btn.className = 'relative min-h-[44px] px-1 flex items-center transition cursor-pointer shrink-0';
+                face.className = 'px-3.5 py-2 rounded-xl bg-cardboard hover:bg-mustard/25 border border-walnut/30 text-ink font-semibold text-xs';
+                label.textContent = tekst;
+                btn.setAttribute('aria-label', 'Naar je eigen bak');
+                return;
+            }
+            btn.className = 'relative w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer shrink-0';
+            if (soort === 'initiaal') {
+                face.className = 'w-10 h-10 rounded-full bg-walnut text-paper border-2 border-walnut flex items-center justify-center font-serif font-bold text-lg leading-none';
+                label.textContent = (tekst.trim()[0] || '?').toUpperCase();
+                btn.setAttribute('aria-label', `Menu openen (ingelogd als ${tekst})`);
+            } else {
+                face.className = 'w-10 h-10 rounded-full bg-cardboard text-walnut border-2 border-walnut/30 hover:bg-mustard/25 flex items-center justify-center';
+                label.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+                btn.setAttribute('aria-label', 'Menu openen');
+            }
+        }
+
+        function renderMenu() {
+            const ingelogd = Boolean(cloudState.user);
+            document.querySelectorAll('#auth-modal .menu-in-only').forEach(el => el.classList.toggle('hidden', !ingelogd));
+            document.querySelectorAll('#auth-modal .menu-out-only').forEach(el => el.classList.toggle('hidden', ingelogd));
+            const zet = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+            if (ingelogd) {
+                const naam = getUserDisplayName(cloudState.user);
+                zet('menu-avatar', (naam.trim()[0] || '?').toUpperCase());
+                zet('menu-profile-name', naam);
+            }
+            zet('menu-sub-delen', cloudState.privacyKnown
+                ? `Deellink ${cloudState.sharingEnabled ? 'aan' : 'uit'} · notities ${cloudState.shareNotes ? 'zichtbaar' : 'verborgen'}`
+                : 'Deellink en wie wat mag zien');
+            const aantal = (cloudState.followedList || []).length;
+            zet('menu-sub-volgen', aantal > 0 ? `Je volgt ${aantal} ${aantal === 1 ? 'bak' : 'bakken'}` : 'Volg de bak van een vriend');
+            zet('follow-form-title', aantal > 0 ? 'Volg nog een bak' : 'Een bak volgen');
+            zet('menu-sub-review', ingelogd ? 'Laat weten wat je ervan vindt' : 'Kan na inloggen');
+            const w = window.PlatenbakWeergave ? window.PlatenbakWeergave.get() : { modus: 'auto', thema: 'platenbak', heeftDonker: true };
+            zet('menu-sub-weergave', w.heeftDonker
+                ? `${MODUS_NAMEN[w.modus] || ''} · thema ${THEMA_NAMEN[w.thema] || ''}`
+                : `Thema ${THEMA_NAMEN[w.thema] || ''} · altijd licht`);
+            const adminRij = document.getElementById('admin-menu-row');
+            if (adminRij) adminRij.classList.toggle('hidden', !isAdminUser());
+            const adminBadge = document.getElementById('admin-menu-badge');
+            if (adminBadge) {
+                const ongelezen = (cloudState.adminFeedbackItems || []).filter(i => !i.read).length;
+                adminBadge.textContent = String(ongelezen);
+                adminBadge.classList.toggle('hidden', !isAdminUser() || ongelezen === 0);
+            }
+            if (!ingelogd && ['account', 'delen', 'volgen', 'inbox'].includes(menuPagina)) menuGo('main', 'geen');
+            if (ingelogd && menuPagina === 'login') menuGo('main', 'geen');
+        }
+
+        document.addEventListener('click', (e) => {
+            const naar = e.target.closest('[data-menu-go]');
+            if (naar) { menuGo(naar.dataset.menuGo, 'fwd'); return; }
+            if (e.target.closest('[data-menu-back]')) { menuGo('main', 'back'); return; }
+            const login = e.target.closest('[data-menu-login]');
+            if (login) {
+                cloudState.authMode = login.dataset.menuLogin === 'register' ? 'register' : 'login';
+                menuGo('login', 'fwd');
+            }
+        });
+
         // ===== Weergave (licht / donker / automatisch) =====
         // De keuze zelf staat in window.PlatenbakWeergave (bovenin <head>). Hier: het menu en het account.
         const WEERGAVE_UITLEG = {
@@ -2065,13 +2318,24 @@
                 btn.classList.toggle('text-walnut', !actief);
                 btn.classList.toggle('hover:bg-walnut/10', !actief);
             });
+            document.querySelectorAll('[data-weergave-thema]').forEach((btn) => {
+                const actief = btn.dataset.weergaveThema === w.thema;
+                btn.setAttribute('aria-checked', actief ? 'true' : 'false');
+                btn.tabIndex = actief ? 0 : -1;
+            });
             const uitleg = document.getElementById('weergave-uitleg');
             if (uitleg) {
-                const waar = cloudState.user
-                    ? 'Bewaard in je account, dus ook op je andere apparaten.'
-                    : 'Bewaard op dit apparaat. Log in om het op al je apparaten te gebruiken.';
-                uitleg.textContent = `${WEERGAVE_UITLEG[w.modus] || ''} ${waar}`;
+                uitleg.textContent = w.heeftDonker === false
+                    ? `Het thema ${THEMA_NAMEN[w.thema] || ''} heeft (nog) geen donkere modus, dus de app blijft licht. Je keuze hierboven geldt weer zodra je Platenbak kiest.`
+                    : (WEERGAVE_UITLEG[w.modus] || '');
             }
+            const opslag = document.getElementById('weergave-opslag');
+            if (opslag) {
+                opslag.textContent = cloudState.user
+                    ? 'Je keuze staat in je account en geldt op al je apparaten.'
+                    : 'Je keuze staat op dit apparaat. Log in om hem op al je apparaten te gebruiken.';
+            }
+            if (typeof renderMenu === 'function') renderMenu();
         }
 
         async function loadWeergaveFromAccount(uid) {
@@ -2108,6 +2372,13 @@
             }
         }
 
+        function setWeergaveThema(thema) {
+            if (!window.PlatenbakWeergave) return;
+            window.PlatenbakWeergave.zet({ thema });
+            renderWeergaveControl();
+            saveWeergaveToAccount();
+        }
+
         function setWeergaveModus(modus) {
             if (!window.PlatenbakWeergave) return;
             window.PlatenbakWeergave.zet({ modus });
@@ -2118,16 +2389,22 @@
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-weergave-modus]');
             if (btn) setWeergaveModus(btn.dataset.weergaveModus);
+            const tb = e.target.closest('[data-weergave-thema]');
+            if (tb) setWeergaveThema(tb.dataset.weergaveThema);
         });
         // Pijltjestoetsen binnen de keuzegroep, zoals bij gewone keuzerondjes
         document.addEventListener('keydown', (e) => {
-            const btn = e.target.closest && e.target.closest('[data-weergave-modus]');
-            if (!btn || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-            const alle = [...document.querySelectorAll('[data-weergave-modus]')];
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) || !e.target.closest) return;
             const stap = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 1;
-            const volgende = alle[(alle.indexOf(btn) + stap + alle.length) % alle.length];
+            const modusBtn = e.target.closest('[data-weergave-modus]');
+            const themaBtn = e.target.closest('[data-weergave-thema]');
+            if (!modusBtn && !themaBtn) return;
+            const sel = modusBtn ? '[data-weergave-modus]' : '[data-weergave-thema]';
+            const alle = [...document.querySelectorAll(sel)];
+            const volgende = alle[(alle.indexOf(modusBtn || themaBtn) + stap + alle.length) % alle.length];
             e.preventDefault();
-            setWeergaveModus(volgende.dataset.weergaveModus);
+            if (modusBtn) setWeergaveModus(volgende.dataset.weergaveModus);
+            else setWeergaveThema(volgende.dataset.weergaveThema);
             volgende.focus();
         });
         document.addEventListener('weergave-gewijzigd', () => renderWeergaveControl());
@@ -2220,6 +2497,7 @@
             const sharing = document.getElementById('privacy-share-toggle');
             const notes = document.getElementById('privacy-notes-toggle');
             if (sharing) sharing.checked = cloudState.sharingEnabled;
+            if (typeof renderMenu === 'function') renderMenu();
             if (notes) {
                 notes.checked = cloudState.shareNotes;
                 notes.disabled = !cloudState.sharingEnabled;
@@ -2384,6 +2662,7 @@
             if (!box) return;
             const list = (cloudState.followedList || []).slice()
                 .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+            if (typeof renderMenu === 'function') renderMenu();
             if (list.length === 0) {
                 box.classList.add('hidden');
                 box.innerHTML = '';
@@ -2391,9 +2670,9 @@
             }
             box.classList.remove('hidden');
             box.innerHTML = `
-                <p class="text-[11px] font-mono uppercase tracking-wider text-walnut/80">Je volgt (${list.length})</p>
+                <p class="ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Je volgt (${list.length})</p>
                 ${list.map(item => `
-                    <div class="flex flex-col gap-2 p-2.5 bg-paper border border-walnut/15 rounded-xl">
+                    <div class="flex flex-col gap-2 p-3 bg-cardboard/70 border border-walnut/15 rounded-2xl">
                         <div class="min-w-0">
                             <p class="text-sm font-bold text-ink truncate">${escapeHtml(item.name)}</p>
                             ${item.unshared ? '<p class="text-[10px] font-mono text-walnut/70">Deelt zijn bak niet meer</p>' : ''}
@@ -4196,10 +4475,13 @@
             const sub = document.getElementById('plato-menu-sub');
             const menuDot = document.getElementById('plato-menu-dot');
             const headerDot = document.getElementById('plato-new-dot');
+            const plainRow = document.getElementById('plato-menu-row-plain');
+            const plainSub = document.getElementById('plato-menu-plain-sub');
             if (!row) return;
 
             if (!platoState.loaded || cloudState.sharedViewUid) {
                 row.classList.add('hidden');
+                if (plainRow) plainRow.classList.add('hidden');
                 if (headerDot) headerDot.classList.add('hidden');
                 return;
             }
@@ -4227,6 +4509,14 @@
             const showDot = unseenWish > 0 || newCount > 0;
             menuDot.classList.toggle('hidden', !showDot);
             if (headerDot) headerDot.classList.toggle('hidden', !showDot);
+            // Bovenaan alleen als er iets nieuws is; anders een gewone regel onder Mijn bak.
+            row.classList.toggle('hidden', !showDot);
+            if (plainRow) plainRow.classList.toggle('hidden', showDot);
+            if (plainSub) {
+                plainSub.textContent = wishCount > 0
+                    ? `${wishCount} van je verlanglijst · ${total} in totaal`
+                    : `${total} platen in de aanbieding`;
+            }
         }
 
         function openPlatoModal() {
@@ -5224,9 +5514,7 @@
                     window.location.href = `${window.location.origin}${window.location.pathname}`;
                     return;
                 }
-                setAccountTab(cloudState.accountTab || 'share');
-                updateCloudStatusUI();
-                document.getElementById('auth-modal').classList.remove('hidden');
+                openMenu('main');
             });
             document.getElementById('close-auth-modal').addEventListener('click', closeAuthModal);
             document.getElementById('tab-login-btn').addEventListener('click', () => setAuthModalTab('login'));
@@ -5262,6 +5550,7 @@
             document.getElementById('close-search-modal').addEventListener('click', closeSearchModal);
             document.getElementById('close-plato-modal').addEventListener('click', closePlatoModal);
             document.getElementById('plato-menu-row').addEventListener('click', openPlatoModal);
+            document.getElementById('plato-menu-row-plain').addEventListener('click', openPlatoModal);
             document.getElementById('plato-search-input').addEventListener('input', (e) => {
                 platoState.query = e.target.value;
                 renderPlatoModal();
