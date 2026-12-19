@@ -1,0 +1,49 @@
+name: Plato-aanbiedingen ophalen
+
+on:
+  schedule:
+    # 00:00 UTC = 01:00 in de winter, 02:00 in de zomer (Nederlandse tijd).
+    # GitHub start geplande taken soms wat later; dat is geen probleem.
+    - cron: '0 0 * * *'
+  workflow_dispatch: {}   # knop "Run workflow" om hem met de hand te starten
+
+permissions:
+  contents: read
+  actions: write          # nodig om de planning actief te houden (zie laatste stap)
+
+concurrency:
+  group: plato-aanbiedingen
+  cancel-in-progress: false
+
+jobs:
+  ophalen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scripts/plato
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Onderdelen installeren
+        run: npm install --no-audit --no-fund
+
+      - name: Uitleesfunctie testen
+        run: node test.mjs
+
+      - name: Aanbiedingen ophalen en opslaan
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node haal-aanbiedingen.mjs
+
+      # GitHub zet geplande taken uit na 60 dagen zonder activiteit in de repository.
+      # Deze stap zet de planning elke nacht opnieuw aan, zodat hij blijft draaien.
+      - name: Planning actief houden
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/plato-aanbiedingen.yml/enable" || true
