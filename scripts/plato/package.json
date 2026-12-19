@@ -1,0 +1,14 @@
+{
+  "name": "platenbak-plato-aanbiedingen",
+  "private": true,
+  "type": "module",
+  "description": "Haalt elke nacht de vinyl-aanbiedingen van Platomania op en zet ze in Firestore.",
+  "scripts": {
+    "start": "node haal-aanbiedingen.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "firebase-admin": "^13.0.0"
+  }
+}
