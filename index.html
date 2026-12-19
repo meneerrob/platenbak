@@ -292,22 +292,13 @@
             scrollbar-width: none;
         }
 
-        /* Animatie: de hoes groeit vanuit de bak naar de details (View Transitions API).
-           Browsers zonder deze techniek openen het venster gewoon zonder animatie. */
-        ::view-transition-group(platenhoes) {
-            animation-duration: 0.45s;
-            animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        ::view-transition-old(root),
-        ::view-transition-new(root) {
-            animation-duration: 0.3s;
-        }
-        @media (prefers-reduced-motion: reduce) {
-            ::view-transition-group(*),
-            ::view-transition-old(*),
-            ::view-transition-new(*) {
-                animation: none !important;
-            }
+        /* Animatie hoes -> details: tijdens de vlucht verbergen we de echte hoes in het venster,
+           een losse kopie vliegt erheen. Alleen transform en opacity: soepel op de telefoon. */
+        #detail-modal.cover-flying .detail-cover > div { visibility: hidden; }
+        .cover-flight {
+            pointer-events: none;
+            transform-origin: 0 0;
+            will-change: transform;
         }
     </style>
 </head>
@@ -516,7 +507,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-19 (animatie: hoes groeit naar de details)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-19b (animatie: hoes groeit naar de details)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -4442,11 +4433,16 @@
 
         // =====================================================================
         // ANIMATIE: HOES GROEIT VAN DE BAK NAAR DE DETAILS EN WEER TERUG
+        // Een kopie van de hoes vliegt met transform (GPU) van de ene plek naar de andere,
+        // het venster vaagt in of uit. Uit bij 'minder beweging' en in oude browsers.
         // =====================================================================
-        const COVER_TRANSITION_NAME = 'platenhoes';
+        const COVER_OPEN_MS = 300;
+        const COVER_CLOSE_MS = 250;
+        const COVER_EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+        let coverAnimation = null; // { finish: () => void } zolang er een animatie loopt
 
         function canAnimateCover() {
-            if (typeof document.startViewTransition !== 'function') return false;
+            if (typeof Element === 'undefined' || typeof Element.prototype.animate !== 'function') return false;
             return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         }
 
@@ -4481,7 +4477,34 @@
             return document.querySelector('#detail-modal-body .detail-cover > div');
         }
 
+        // Kopie van `source` op de plek `atRect`, die beweegt tussen `fromRect` en `toRect`.
+        function flyCover(source, atRect, fromRect, toRect, duration) {
+            const clone = source.cloneNode(true);
+            clone.removeAttribute('id');
+            clone.classList.add('cover-flight');
+            clone.setAttribute('aria-hidden', 'true');
+            clone.style.position = 'fixed';
+            clone.style.zIndex = '60';
+            clone.style.margin = '0';
+            clone.style.left = atRect.left + 'px';
+            clone.style.top = atRect.top + 'px';
+            clone.style.width = atRect.width + 'px';
+            clone.style.height = atRect.height + 'px';
+            document.body.appendChild(clone);
+            const toTransform = (r) => `translate(${r.left - atRect.left}px, ${r.top - atRect.top}px) scale(${r.width / atRect.width})`;
+            const anim = clone.animate(
+                [{ transform: toTransform(fromRect) }, { transform: toTransform(toRect) }],
+                { duration, easing: COVER_EASING, fill: 'forwards' }
+            );
+            return { clone, anim };
+        }
+
+        function finishCoverAnimation() {
+            if (coverAnimation) coverAnimation.finish();
+        }
+
         function openDetailAnimated(recordId, cardEl) {
+            finishCoverAnimation();
             const modal = document.getElementById('detail-modal');
             const alreadyOpen = modal && !modal.classList.contains('hidden');
             if (!canAnimateCover() || alreadyOpen) {
@@ -4489,26 +4512,41 @@
                 return;
             }
             const from = getCardCover(cardEl);
-            const morph = isElementVisible(from);
-            if (morph) from.style.viewTransitionName = COVER_TRANSITION_NAME;
+            const fromRect = isElementVisible(from) ? from.getBoundingClientRect() : null;
 
-            let to = null;
-            const transition = document.startViewTransition(() => {
-                if (from) from.style.viewTransitionName = '';
-                openDetailModal(recordId);
-                const body = document.getElementById('detail-modal-body');
-                if (body) body.scrollTop = 0;
-                to = getDetailCover();
-                if (morph && to) to.style.viewTransitionName = COVER_TRANSITION_NAME;
-            });
-            transition.finished.finally(() => {
-                if (from) from.style.viewTransitionName = '';
-                if (to) to.style.viewTransitionName = '';
-            });
+            openDetailModal(recordId);
+            if (modal.classList.contains('hidden')) return;
+            const body = document.getElementById('detail-modal-body');
+            if (body) body.scrollTop = 0;
+
+            const fade = modal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVER_OPEN_MS * 0.8, easing: 'ease-out' });
+            const to = getDetailCover();
+            let flight = null;
+            if (fromRect && to) {
+                const toRect = to.getBoundingClientRect();
+                flight = flyCover(to, toRect, fromRect, toRect, COVER_OPEN_MS);
+                modal.classList.add('cover-flying');
+            }
+
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                fade.cancel();
+                if (flight) { flight.anim.cancel(); flight.clone.remove(); }
+                modal.classList.remove('cover-flying');
+                if (coverAnimation && coverAnimation.finish === finish) coverAnimation = null;
+            };
+            coverAnimation = { finish };
+            (flight ? flight.anim.finished : fade.finished).then(finish, finish);
         }
 
         function closeDetailAnimated(closeNow) {
             const modal = document.getElementById('detail-modal');
+            if (coverAnimation) {
+                finishCoverAnimation();
+                if (!modal || modal.classList.contains('hidden')) return;
+            }
             if (!modal || modal.classList.contains('hidden') || !canAnimateCover()) {
                 closeNow();
                 return;
@@ -4516,17 +4554,31 @@
             const from = getDetailCover();
             const to = findCardCover(state.activeDetailRecordId);
             const morph = isElementVisible(from, document.getElementById('detail-modal-body')) && isElementVisible(to);
-            if (morph) from.style.viewTransitionName = COVER_TRANSITION_NAME;
 
-            const transition = document.startViewTransition(() => {
-                if (from) from.style.viewTransitionName = '';
+            modal.style.pointerEvents = 'none';
+            const fade = modal.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COVER_CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
+            let flight = null;
+            if (morph) {
+                const fromRect = from.getBoundingClientRect();
+                flight = flyCover(from, fromRect, fromRect, to.getBoundingClientRect(), COVER_CLOSE_MS);
+                modal.classList.add('cover-flying');
+                to.style.visibility = 'hidden';
+            }
+
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
                 closeNow();
-                if (morph) to.style.viewTransitionName = COVER_TRANSITION_NAME;
-            });
-            transition.finished.finally(() => {
-                if (from) from.style.viewTransitionName = '';
-                if (to) to.style.viewTransitionName = '';
-            });
+                fade.cancel();
+                modal.style.pointerEvents = '';
+                modal.classList.remove('cover-flying');
+                if (flight) { flight.anim.cancel(); flight.clone.remove(); }
+                if (to) to.style.visibility = '';
+                if (coverAnimation && coverAnimation.finish === finish) coverAnimation = null;
+            };
+            coverAnimation = { finish };
+            fade.finished.then(finish, finish);
         }
 
         function openDetailModal(recordId) {
