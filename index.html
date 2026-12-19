@@ -3734,6 +3734,8 @@
         // Welke datum je al hebt gezien, onthoudt dit apparaat in localStorage.
         // =====================================================================
         const PLATO_SEEN_KEY = 'de_platenbak_plato_gezien_tot';
+        // Aanbiedingen die al als "van je verlanglijst" zijn gezien (lijst met Plato-nummers).
+        const PLATO_WISH_SEEN_KEY = 'de_platenbak_plato_verlanglijst_gezien';
         const PLATO_BASE = 'https://www.platomania.nl';
 
         let platoState = {
@@ -3743,8 +3745,72 @@
             byId: new Map(),
             filter: 'new',
             query: '',
-            newIdsAtOpen: null
+            newIdsAtOpen: null,
+            wishMatches: new Map()   // record-id -> aanbieding, alleen voor platen met status Gezocht
         };
+
+        function getSeenWishOfferIds() {
+            try {
+                const list = JSON.parse(localStorage.getItem(PLATO_WISH_SEEN_KEY) || '[]');
+                return new Set(Array.isArray(list) ? list.map(String) : []);
+            } catch (e) {
+                return new Set();
+            }
+        }
+
+        function markWishMatchesSeen() {
+            const ids = new Set([...platoState.wishMatches.values()].map(it => String(it.id)));
+            // Alleen huidige matches bewaren, zodat de lijst niet blijft groeien.
+            localStorage.setItem(PLATO_WISH_SEEN_KEY, JSON.stringify([...ids]));
+        }
+
+        function getUnseenWishCount() {
+            const seen = getSeenWishOfferIds();
+            let count = 0;
+            platoState.wishMatches.forEach(it => { if (!seen.has(String(it.id))) count++; });
+            return count;
+        }
+
+        // Kruiscontrole: welke platen met status Gezocht staan nu in de aanbieding?
+        function refreshPlatoMatches() {
+            const map = new Map();
+            if (platoState.loaded && !cloudState.sharedViewUid) {
+                const index = buildRecordMatchIndex(state.records.filter(isWantedRecord));
+                platoState.items.forEach(it => {
+                    const rec = findRecordForOffer(it, index);
+                    if (rec && !map.has(rec.id)) map.set(rec.id, it);
+                });
+            }
+            platoState.wishMatches = map;
+            updatePlatoIndicators();
+        }
+
+        function getPlatoOfferUrl(it) {
+            return sanitizeAudioUrl(PLATO_BASE + String(it.u || `/article/${it.id}`));
+        }
+
+        // Label op de kaart in je bak.
+        function renderPlatoRecordTag(record, variant) {
+            const it = platoState.wishMatches.get(record.id);
+            if (!it) return '';
+            const label = `Plato ${it.p ? formatEuro(it.p) : 'aanbieding'}`;
+            if (variant === 'list') {
+                return `<span class="px-1.5 py-0.2 rounded bg-mustard text-ink font-bold" title="In de aanbieding bij Plato">${escapeHtml(label)}</span>`;
+            }
+            return `<div class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-mustard text-ink font-mono font-bold text-[10px] sm:text-xs shadow" title="In de aanbieding bij Plato">${escapeHtml(label)}</div>`;
+        }
+
+        // Knop in de details van een plaat.
+        function renderPlatoDetailOffer(record) {
+            const it = platoState.wishMatches.get(record.id);
+            if (!it) return '';
+            return `
+                <a href="${escapeHtml(getPlatoOfferUrl(it))}" target="_blank" rel="noopener noreferrer"
+                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-ink bg-mustard hover:bg-[#d99a45] active:scale-[0.99] transition shadow-xs flex items-center justify-between gap-2">
+                    <span class="min-w-0 truncate">Aanbieding bij Plato${it.f ? ` • ${escapeHtml(it.f)}` : ''}</span>
+                    <span class="font-mono shrink-0">${escapeHtml(it.p ? formatEuro(it.p) : '')} ↗</span>
+                </a>`;
+        }
 
         function getPlatoSeenDate() {
             const stored = localStorage.getItem(PLATO_SEEN_KEY);
@@ -3770,9 +3836,9 @@
 
         // Zoekt een plaat uit je eigen bak die bij een aanbieding past.
         // De index wordt per weergave één keer opgebouwd, zodat honderden kaarten snel blijven.
-        function buildRecordMatchIndex() {
+        function buildRecordMatchIndex(records = state.records) {
             const index = new Map();
-            state.records.forEach(r => {
+            records.forEach(r => {
                 const artist = normalizeForMatch(r.artist);
                 if (!artist) return;
                 if (!index.has(artist)) index.set(artist, []);
@@ -3810,7 +3876,7 @@
                 platoState.items = items;
                 platoState.byId = new Map(items.map(it => [String(it.id), it]));
                 platoState.loaded = true;
-                updatePlatoIndicators();
+                render();
             } catch (err) {
                 // Geen ramp: de rest van de app werkt gewoon door.
                 console.warn('Kon Plato-aanbiedingen niet laden:', err);
@@ -3833,16 +3899,27 @@
 
             const newCount = getNewPlatoItems().length;
             const total = platoState.items.length;
+            const wishCount = platoState.wishMatches.size;
+            const unseenWish = getUnseenWishCount();
             row.classList.remove('hidden');
-            if (newCount > 0) {
+            text.classList.toggle('text-burnt', unseenWish > 0);
+            text.classList.toggle('text-ink', unseenWish === 0);
+            if (wishCount > 0) {
+                // Platen van je verlanglijst gaan voor.
+                text.textContent = `${wishCount} ${wishCount === 1 ? 'plaat' : 'platen'} van je verlanglijst in de aanbieding bij Plato`;
+                sub.textContent = newCount > 0
+                    ? `En ${newCount} ${newCount === 1 ? 'nieuwe aanbieding' : 'nieuwe aanbiedingen'} • ${total} in totaal`
+                    : `${total} aanbiedingen in totaal`;
+            } else if (newCount > 0) {
                 text.textContent = `${newCount} ${newCount === 1 ? 'nieuwe plaat' : 'nieuwe platen'} in de aanbieding bij Plato`;
                 sub.textContent = `Bekijk ze en zet ze in je Gezocht-bak • ${total} aanbiedingen in totaal`;
             } else {
                 text.textContent = 'Aanbiedingen bij Plato';
                 sub.textContent = `${total} platen in de aanbieding • geen nieuwe sinds je laatste bezoek`;
             }
-            menuDot.classList.toggle('hidden', newCount === 0);
-            if (headerDot) headerDot.classList.toggle('hidden', newCount === 0);
+            const showDot = unseenWish > 0 || newCount > 0;
+            menuDot.classList.toggle('hidden', !showDot);
+            if (headerDot) headerDot.classList.toggle('hidden', !showDot);
         }
 
         function openPlatoModal() {
@@ -3850,7 +3927,10 @@
             const newItems = getNewPlatoItems();
             // Wat nu nieuw is, blijft tijdens dit bezoek als "Nieuw" zichtbaar.
             platoState.newIdsAtOpen = new Set(newItems.map(it => String(it.id)));
-            platoState.filter = newItems.length > 0 ? 'new' : 'all';
+            const unseenWish = getUnseenWishCount();
+            platoState.filter = unseenWish > 0 || (platoState.wishMatches.size > 0 && newItems.length === 0)
+                ? 'wish'
+                : (newItems.length > 0 ? 'new' : 'all');
             platoState.query = '';
             document.getElementById('plato-search-input').value = '';
 
@@ -3858,6 +3938,7 @@
             if (platoState.meta && platoState.meta.runDate) {
                 localStorage.setItem(PLATO_SEEN_KEY, platoState.meta.runDate);
             }
+            markWishMatchesSeen();
             updatePlatoIndicators();
 
             document.getElementById('auth-modal').classList.add('hidden');
@@ -3896,7 +3977,7 @@
                 const rec = findRecordForOffer(it, matchIndex);
                 if (rec) inBakMap.set(String(it.id), rec);
             });
-            const inBak = platoState.items.filter(it => inBakMap.has(String(it.id)));
+            const wishOfferIds = new Set([...platoState.wishMatches.values()].map(it => String(it.id)));
 
             const updated = platoState.meta && platoState.meta.updatedAt
                 ? new Date(platoState.meta.updatedAt).toLocaleString('nl-NL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })
@@ -3905,7 +3986,7 @@
 
             const filters = [
                 { key: 'new', label: `Nieuw (${newIds.size})` },
-                ...(inBak.length ? [{ key: 'bak', label: `In je bak (${inBak.length})` }] : []),
+                ...(wishOfferIds.size ? [{ key: 'wish', label: `Verlanglijst (${wishOfferIds.size})` }] : []),
                 { key: 'all', label: `Alle (${platoState.items.length})` }
             ];
             if (!filters.some(f => f.key === platoState.filter)) platoState.filter = 'all';
@@ -3917,7 +3998,7 @@
 
             let list = platoState.items;
             if (platoState.filter === 'new') list = list.filter(it => newIds.has(String(it.id)));
-            if (platoState.filter === 'bak') list = list.filter(it => inBakMap.has(String(it.id)));
+            if (platoState.filter === 'wish') list = list.filter(it => wishOfferIds.has(String(it.id)));
             const q = normalizeForMatch(platoState.query);
             if (q) list = list.filter(it => normalizeForMatch(`${it.a} ${it.t}`).includes(q));
 
@@ -4112,6 +4193,7 @@
         }
 
         function render() {
+            refreshPlatoMatches();
             const total = state.records.length;
             const purchasedCount = state.records.filter(r => r.purchased).length;
             const borrowedCount = state.records.filter(r => Boolean(r.borrowed)).length;
@@ -4193,6 +4275,7 @@
                                     ${lpFormat ? `<span>&bull; ${escapeHtml(lpFormat)}</span>` : ''}
                                     ${trackCount > 0 ? `<span>&bull; ${trackCount} tr.</span>` : ''}
                                     ${genre ? `<span class="px-1.5 py-0.2 bg-paper rounded border border-walnut/15">${genre}</span>` : ''}
+                                    ${renderPlatoRecordTag(record, 'list')}
                                 </div>
                             </div>
 
@@ -4247,6 +4330,7 @@
                                 <div class="absolute top-2.5 left-2.5 ${statusBadge.stampClass} px-2 py-0.5 rounded-md font-mono font-bold text-[10px] sm:text-xs uppercase">
                                     ${statusBadge.label}
                                 </div>
+                                ${renderPlatoRecordTag(record, 'grid')}
 
                                 <!-- Explicit / Parental Advisory stempel rechtsboven -->
                                 ${record.explicit ? `
@@ -4473,6 +4557,7 @@
                                 ${statusSwitchHtml}
                             </div>
                         ` : ''}
+                        ${!isSharedView ? renderPlatoDetailOffer(record) : ''}
                         ${showBuyMenu ? `
                                 <div>
                                     <button
