@@ -901,7 +901,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20h (thema Wu Tang)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20i (slimmer zoeken)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -3534,21 +3534,40 @@
             }
         }
 
+        // Zoektekst gelijk maken: streepjes en vreemde tekens worden spaties ("Wu-Tang" = "Wu Tang").
+        function normalizeSearchTerm(text) {
+            return String(text || '')
+                .replace(/\s+[-–—]\s+/g, ' ')
+                .replace(/[‐-―\-_/.,:;!?"“”()[\]{}]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+        function searchTokens(text) {
+            return normalizeSearchTerm(text).toLowerCase().split(' ').filter(Boolean);
+        }
+        // Tekens die in een MusicBrainz-zoekopdracht (Lucene) iets betekenen, onschadelijk maken
+        function mbEscape(text) {
+            return String(text).replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
+        }
+
         async function searchMusicBrainzAlbums(query) {
             try {
-                const cleanQ = query.replace(/[()]/g, ' ').trim();
-                let mbQuery = cleanQ;
-                if (cleanQ.includes(' - ')) {
-                    const [artPart, albPart] = cleanQ.split(' - ');
-                    mbQuery = `artist:(${artPart.trim()}) AND releasegroup:(${albPart.trim()})`;
+                // Je weet niet waar de artiest ophoudt en de titel begint ("wu tang clan legendary weapons"),
+                // dus we proberen alle splitsingen in één zoekopdracht, plus de hele tekst als titel.
+                let mbQuery;
+                if (query.includes(' - ')) {
+                    const [artPart, albPart] = query.split(' - ');
+                    mbQuery = `artist:(${mbEscape(normalizeSearchTerm(artPart))}) AND releasegroup:(${mbEscape(normalizeSearchTerm(albPart))})`;
                 } else {
-                    const words = cleanQ.split(/\s+/).filter(Boolean);
-                    if (words.length >= 2) {
-                        mbQuery = `(${cleanQ}) OR (artist:${words[0]} AND releasegroup:${words.slice(1).join(' ')})`;
+                    const words = normalizeSearchTerm(query).split(' ').filter(Boolean).map(mbEscape);
+                    const delen = [`releasegroup:(${words.join(' ')})`];
+                    for (let k = 1; k < words.length && k <= 4; k++) {
+                        delen.push(`(artist:(${words.slice(0, k).join(' ')}) AND releasegroup:(${words.slice(k).join(' ')}))`);
                     }
+                    mbQuery = delen.join(' OR ');
                 }
                 const encoded = encodeURIComponent(mbQuery);
-                const url = `https://musicbrainz.org/ws/2/release-group/?query=${encoded}&type=album&fmt=json&limit=15`;
+                const url = `https://musicbrainz.org/ws/2/release-group/?query=${encoded}&type=album&fmt=json&limit=25`;
                 const res = await fetch(url, {
                     headers: { 'Accept': 'application/json' }
                 });
@@ -3557,7 +3576,9 @@
                 const groups = Array.isArray(data['release-groups']) ? data['release-groups'] : [];
 
                 return groups
-                    .filter(rg => !Array.isArray(rg['secondary-types']) || rg['secondary-types'].length === 0)
+                    // Verzamelalbums, soundtracks en live-platen mogen erin (zoals Wu-Tang "Chamber Music");
+                    // alleen gesproken woord en interviews vallen weg.
+                    .filter(rg => !(rg['secondary-types'] || []).some(t => ['Interview', 'Audiobook', 'Audio drama', 'Spokenword'].includes(t)))
                     .map(rg => {
                         const artistCredit = Array.isArray(rg['artist-credit'])
                             ? rg['artist-credit'].map(ac => ac.name || (ac.artist && ac.artist.name) || '').join(', ')
@@ -3606,7 +3627,7 @@
             `;
 
             try {
-                const normalizedSearch = query.replace(/\s+-\s+/g, ' ').trim();
+                const normalizedSearch = normalizeSearchTerm(query);
                 const encodedQuery = encodeURIComponent(normalizedSearch);
 
                 const [itunesAlbumNL, itunesSongNL, itunesAlbumUS, mbResults] = await Promise.all([
@@ -3636,11 +3657,31 @@
                     }
                 });
 
-                const itunesItems = [
+                let itunesItems = [
                     ...(Array.isArray(itunesAlbumNL.results) ? itunesAlbumNL.results : []),
                     ...albumsFromSongs,
                     ...(Array.isArray(itunesAlbumUS.results) ? itunesAlbumUS.results : [])
                 ].map(item => ({ ...item, source: 'itunes' }));
+
+                // iTunes vindt alleen albums waar ELK woord in voorkomt. Staat de artiest er anders in
+                // (bijv. "Wu-Tang" in plaats van "Wu-Tang Clan"), dan vindt "wu tang clan chamber music" niets.
+                // Geen enkel resultaat met alle woorden? Probeer dan nog eens met telkens één woord minder.
+                const alleWoorden = searchTokens(normalizedSearch);
+                const heeftAlles = (item) => {
+                    const hooiberg = searchTokens(`${item.artistName} ${item.collectionName}`).join(' ');
+                    return alleWoorden.every(w => hooiberg.includes(w));
+                };
+                if (alleWoorden.length >= 3 && !itunesItems.some(heeftAlles)) {
+                    const varianten = alleWoorden
+                        .map((_, i) => alleWoorden.filter((__, j) => j !== i).join(' '))
+                        .slice(0, 5);
+                    const extra = await Promise.all(varianten.map(v =>
+                        fetchItunesData(`https://itunes.apple.com/search?term=${encodeURIComponent(v)}&country=NL&entity=album&limit=10`).catch(() => ({ results: [] }))
+                    ));
+                    extra.forEach(data => {
+                        (Array.isArray(data.results) ? data.results : []).forEach(item => itunesItems.push({ ...item, source: 'itunes' }));
+                    });
+                }
 
                 const combinedRaw = [...itunesItems, ...mbResults];
 
@@ -3669,7 +3710,7 @@
                     }
                 });
 
-                const queryTokens = normalizedSearch.toLowerCase().split(/\s+/).filter(Boolean);
+                const queryTokens = searchTokens(normalizedSearch);
                 const uniqueResults = [];
                 const seenRefs = new Set();
                 dedupedMap.forEach((val, k) => {
@@ -3680,8 +3721,8 @@
                 });
 
                 uniqueResults.sort((a, b) => {
-                    const hayA = `${a.artistName} ${a.collectionName}`.toLowerCase();
-                    const hayB = `${b.artistName} ${b.collectionName}`.toLowerCase();
+                    const hayA = searchTokens(`${a.artistName} ${a.collectionName}`).join(' ');
+                    const hayB = searchTokens(`${b.artistName} ${b.collectionName}`).join(' ');
                     const matchesA = queryTokens.filter(t => hayA.includes(t)).length;
                     const matchesB = queryTokens.filter(t => hayB.includes(t)).length;
                     if (matchesB !== matchesA) return matchesB - matchesA;
