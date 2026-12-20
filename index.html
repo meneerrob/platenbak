@@ -434,6 +434,20 @@
         /* Hoezen altijd op volle kleur: geen filter, geen dimmen in donkere modus. */
         [data-kleur="donker"] img { filter: none; }
 
+        /* ===== Filterpaneel ===== */
+        /* Tikgebied van minstens 44x44 px, ook als de knop zelf kleiner oogt (zoals in de filterrij). */
+        .tik-44 { position: relative; }
+        .tik-44::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+        #facet-modal:not(.hidden) .facet-sheet { animation: menuSheetUp .32s cubic-bezier(.22, 1, .36, 1); }
+        @media (min-width: 640px) {
+            #facet-modal:not(.hidden) .facet-sheet { animation: menuFadeIn .2s ease-out; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #facet-modal:not(.hidden) .facet-sheet { animation: none; }
+        }
+        .facet-chip[aria-pressed="true"] { background-color: rgb(var(--c-walnut)); border-color: rgb(var(--c-walnut)); color: rgb(var(--c-paper)); }
+        .facet-chip[aria-pressed="true"] .facet-count { color: rgb(var(--c-paper) / 0.8); }
+
         /* ===== Indrukken (button press): knop veert kort naar 95% en terug; kaarten en brede knoppen 97%.
            Werkt met de losse eigenschap "scale", zodat bestaande transforms (zoals verschuiven) blijven werken. */
         .druk-in { animation: drukIn .09s ease-out forwards; }
@@ -771,15 +785,15 @@
                 <!-- Filter in eigen bak + sorteren + weergave + handmatig toevoegen -->
                 <div class="flex items-center gap-1.5 sm:gap-2">
                     <div class="relative flex-1 min-w-0 lg:w-52">
-                        <svg class="w-4 h-4 text-walnut/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                        <svg class="w-4 h-4 text-walnut/60 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <circle cx="11" cy="11" r="6.5" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M16 16l4.5 4.5"/>
                         </svg>
                         <input
                             type="text"
                             id="local-filter-input"
-                            placeholder="Filter je bak..."
-                            aria-label="Filter in eigen bak"
-                            class="w-full pl-9 pr-8 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
+                            placeholder="Zoek"
+                            aria-label="Zoek in je bak"
+                            class="w-full pl-8 pr-7 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
                         >
                         <button
                             type="button"
@@ -793,6 +807,13 @@
                             </svg>
                         </button>
                     </div>
+
+                    <!-- Filterknop: opent het paneel met categorie, formaat en jaar. Toont het aantal actieve filters. -->
+                    <button id="facet-filter-btn" type="button" aria-haspopup="dialog" aria-controls="facet-modal"
+                        class="tik-44 shrink-0 h-9 px-2.5 sm:px-3 flex items-center gap-1.5 bg-paper border border-walnut/25 hover:bg-mustard/20 text-walnut font-semibold text-xs sm:text-sm rounded-xl transition cursor-pointer">
+                        <svg class="hidden sm:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2" stroke-width="2"/><circle cx="10" cy="12" r="2" stroke-width="2"/><circle cx="18" cy="18" r="2" stroke-width="2"/></svg>
+                        <span id="facet-filter-label" class="whitespace-nowrap">Filter</span>
+                    </button>
 
                     <!-- Sorteren: icoon met een onzichtbare keuzelijst erover, zodat de telefoon zijn eigen kiezer toont -->
                     <div class="relative shrink-0" title="Sorteren">
@@ -837,6 +858,12 @@
         </section>
 
         <!-- Het Platenbak Grid / Lijst -->
+        <!-- Zolang er gefilterd wordt: "18 van 214 platen" met Wis filters -->
+        <div id="facet-summary" class="hidden flex items-center justify-between gap-3 mb-3 px-1" aria-live="polite">
+            <p id="facet-summary-text" class="text-sm text-walnut font-semibold"></p>
+            <button type="button" data-facet-clear class="tik-44 shrink-0 px-3 py-1.5 rounded-xl bg-cardboard hover:bg-mustard/25 border border-walnut/25 text-ink text-xs sm:text-sm font-semibold transition cursor-pointer">Wis filters</button>
+        </div>
+
         <section id="vinyl-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6">
             <!-- Platenkaarten worden hier gerenderd -->
         </section>
@@ -848,12 +875,15 @@
                     <div class="w-1.5 h-1.5 rounded-full bg-paper"></div>
                 </div>
             </div>
-            <h2 class="font-serif text-xl font-bold text-ink mb-1">Geen platen gevonden in deze bak</h2>
-            <p class="text-sm text-walnut/80 max-w-md mx-auto mb-5">
+            <h2 id="empty-state-title" class="font-serif text-xl font-bold text-ink mb-1">Geen platen gevonden in deze bak</h2>
+            <p id="empty-state-text" class="text-sm text-walnut/80 max-w-md mx-auto mb-5">
                 Pas je filters aan of zoek bovenin naar een artiest of album om je vinyl-wishlist te vullen.
             </p>
-            <button id="reset-filters-btn" type="button" class="px-4 py-2 bg-walnut text-paper text-sm font-semibold rounded-xl hover:bg-ink transition cursor-pointer">
+            <button id="reset-filters-btn" type="button" class="min-h-[44px] px-4 py-2 bg-walnut text-paper text-sm font-semibold rounded-xl hover:bg-ink transition cursor-pointer">
                 Toon alle platen
+            </button>
+            <button type="button" data-facet-clear id="empty-facet-clear" class="hidden min-h-[44px] px-4 py-2 bg-walnut text-paper text-sm font-semibold rounded-xl hover:bg-ink transition cursor-pointer">
+                Wis filters
             </button>
         </section>
     </main>
@@ -863,7 +893,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20f (hamburgermenu, zonder Parental Advisory)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20g (rustiger overzicht, filterpaneel)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -1176,6 +1206,27 @@
 
             <div id="detail-modal-body" class="p-6 overflow-y-auto flex-1">
                 <!-- Album info + tracklist -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- FILTERPANEEL: categorie, formaat en jaar (per lijst, niet bewaard)    -->
+    <!-- ===================================================================== -->
+    <div id="facet-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="facet-title">
+        <div class="facet-sheet bg-paper border-2 border-walnut/30 rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-4 sm:px-6 py-3 bg-cardboard border-b border-walnut/20 flex items-center justify-between gap-2">
+                <h2 id="facet-title" class="font-serif text-xl font-bold text-ink">Filter</h2>
+                <div class="flex items-center gap-1">
+                    <button type="button" data-facet-clear id="facet-clear-top" class="min-h-[44px] px-3 rounded-xl text-sm font-semibold text-walnut hover:bg-walnut/10 transition cursor-pointer">Wis filters</button>
+                    <button type="button" id="facet-close-btn" aria-label="Sluiten" class="w-11 h-11 flex items-center justify-center rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="facet-body" class="px-4 sm:px-6 py-4 overflow-y-auto flex-1 space-y-5"></div>
+            <div class="px-4 sm:px-6 py-3 bg-cardboard border-t border-walnut/20" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
+                <button type="button" id="facet-apply-btn" class="w-full min-h-[48px] px-4 rounded-xl bg-burnt hover:bg-burnt-hover text-paper font-bold text-sm transition cursor-pointer">Toon resultaten</button>
             </div>
         </div>
     </div>
@@ -4296,13 +4347,79 @@
             return Number.isFinite(num) && num > 0 ? num : null;
         }
 
+        // ===== Filters op categorie, formaat en jaar =====
+        // Elke lijst (eigen bak of gevolgde bak, per tab Alles/Gezocht/Gekocht/Geleend) heeft zijn eigen keuze.
+        // Alleen in het geheugen: na herladen is alles weer leeg. Binnen een filter "of", tussen filters "en".
+        const FACET_SOORTEN = [
+            { key: 'genre', titel: 'Categorie', leeg: 'Geen categorieën bekend in deze lijst.' },
+            { key: 'format', titel: 'Formaat', leeg: 'Geen formaten bekend in deze lijst.' },
+            { key: 'decade', titel: 'Jaar', leeg: 'Geen jaren bekend in deze lijst.' }
+        ];
+        const FORMAT_VOLGORDE = ['1LP', '2LP', '3LP+'];
+        const facetKeuzes = new Map();
+
+        function facetLijstSleutel() {
+            return `${cloudState.sharedViewUid || 'eigen'}|${state.statusFilter}`;
+        }
+        function huidigeFacetKeuze() {
+            const sleutel = facetLijstSleutel();
+            if (!facetKeuzes.has(sleutel)) facetKeuzes.set(sleutel, { genre: new Set(), format: new Set(), decade: new Set() });
+            return facetKeuzes.get(sleutel);
+        }
+        function recordFacetWaarde(rec, soort) {
+            if (soort === 'genre') return String(rec.genre || '').trim();
+            if (soort === 'format') {
+                const lp = estimateLpFormat(rec.totalDurationMs, Array.isArray(rec.tracks) ? rec.tracks.length : 0);
+                return lp === '3LP' ? '3LP+' : lp;
+            }
+            const jaar = parseInt(rec.releaseYear || extractYear(rec.releaseDate), 10);
+            if (!jaar || jaar < 1900) return '';
+            return String(Math.floor(jaar / 10) * 10);
+        }
+        function decadeLabel(waarde) {
+            return String(waarde).slice(2) + 's';
+        }
+        function inStatusLijst(rec) {
+            if (state.statusFilter === 'wanted' && !isWantedRecord(rec)) return false;
+            if (state.statusFilter === 'purchased' && !rec.purchased) return false;
+            if (state.statusFilter === 'borrowed' && !rec.borrowed) return false;
+            return true;
+        }
+        // Opties uit de platen die echt in de huidige lijst staan, met aantal
+        function facetOpties(lijst) {
+            const opties = { genre: new Map(), format: new Map(), decade: new Map() };
+            lijst.forEach(rec => {
+                FACET_SOORTEN.forEach(({ key }) => {
+                    const w = recordFacetWaarde(rec, key);
+                    if (w) opties[key].set(w, (opties[key].get(w) || 0) + 1);
+                });
+            });
+            return opties;
+        }
+        // Gekozen waarden die in deze lijst niet (meer) voorkomen tellen niet mee
+        function actieveFacetten(lijst) {
+            const keuze = huidigeFacetKeuze();
+            const opties = facetOpties(lijst);
+            const actief = {};
+            FACET_SOORTEN.forEach(({ key }) => {
+                actief[key] = [...keuze[key]].filter(w => opties[key].has(w));
+            });
+            return actief;
+        }
+        function aantalActieveFacetten(actief) {
+            return FACET_SOORTEN.reduce((n, { key }) => n + actief[key].length, 0);
+        }
+        function voldoetAanFacetten(rec, actief) {
+            return FACET_SOORTEN.every(({ key }) => actief[key].length === 0 || actief[key].includes(recordFacetWaarde(rec, key)));
+        }
+
         function getFilteredAndSortedRecords() {
             const q = state.localQuery.trim().toLowerCase();
+            const actief = actieveFacetten(state.records.filter(inStatusLijst));
 
             const filtered = state.records.filter(rec => {
-                if (state.statusFilter === 'wanted' && !isWantedRecord(rec)) return false;
-                if (state.statusFilter === 'purchased' && !rec.purchased) return false;
-                if (state.statusFilter === 'borrowed' && !rec.borrowed) return false;
+                if (!inStatusLijst(rec)) return false;
+                if (!voldoetAanFacetten(rec, actief)) return false;
 
                 if (q) {
                     const inArtist = (rec.artist || '').toLowerCase().includes(q);
@@ -4835,6 +4952,82 @@
             });
         }
 
+        // Knop, regel boven het overzicht en (als het open is) het paneel bijwerken. Geeft terug of er gefilterd wordt.
+        function updateFacetUI(zichtbaar) {
+            const lijst = state.records.filter(inStatusLijst);
+            const actief = actieveFacetten(lijst);
+            const aantal = aantalActieveFacetten(actief);
+            const btn = document.getElementById('facet-filter-btn');
+            const label = document.getElementById('facet-filter-label');
+            if (btn && label) {
+                label.textContent = aantal > 0 ? `Filter · ${aantal}` : 'Filter';
+                btn.setAttribute('aria-label', aantal > 0 ? `Filter, ${aantal} actief` : 'Filter');
+                btn.className = aantal > 0
+                    ? 'tik-44 shrink-0 h-9 px-2.5 sm:px-3 flex items-center gap-1.5 bg-burnt hover:bg-burnt-hover border border-burnt text-paper font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer'
+                    : 'tik-44 shrink-0 h-9 px-2.5 sm:px-3 flex items-center gap-1.5 bg-paper border border-walnut/25 hover:bg-mustard/20 text-walnut font-semibold text-xs sm:text-sm rounded-xl transition cursor-pointer';
+            }
+            const regel = document.getElementById('facet-summary');
+            if (regel) {
+                regel.classList.toggle('hidden', aantal === 0);
+                document.getElementById('facet-summary-text').textContent =
+                    `${zichtbaar} van ${lijst.length} ${lijst.length === 1 ? 'plaat' : 'platen'}`;
+            }
+            const modal = document.getElementById('facet-modal');
+            if (modal && !modal.classList.contains('hidden')) renderFacetPanel(zichtbaar);
+            return aantal > 0;
+        }
+
+        function renderFacetPanel(zichtbaar) {
+            const body = document.getElementById('facet-body');
+            if (!body) return;
+            const lijst = state.records.filter(inStatusLijst);
+            const opties = facetOpties(lijst);
+            const keuze = huidigeFacetKeuze();
+            const actief = actieveFacetten(lijst);
+            body.innerHTML = FACET_SOORTEN.map(({ key, titel, leeg }) => {
+                let waarden = [...opties[key].keys()];
+                if (key === 'genre') waarden.sort((a, b) => a.localeCompare(b, 'nl'));
+                if (key === 'format') waarden.sort((a, b) => FORMAT_VOLGORDE.indexOf(a) - FORMAT_VOLGORDE.indexOf(b));
+                if (key === 'decade') waarden.sort((a, b) => Number(a) - Number(b));
+                const knoppen = waarden.map(w => {
+                    const aan = keuze[key].has(w);
+                    const tekst = key === 'decade' ? decadeLabel(w) : w;
+                    return `<button type="button" class="facet-chip min-h-[44px] px-3.5 rounded-xl border border-walnut/25 bg-cardboard hover:bg-mustard/25 text-sm font-semibold text-ink transition cursor-pointer flex items-center gap-1.5"
+                        data-facet-soort="${key}" data-facet-waarde="${escapeHtml(w)}" aria-pressed="${aan}">
+                        <span>${escapeHtml(tekst)}</span><span class="facet-count font-mono text-[11px] text-walnut/80">${opties[key].get(w)}</span>
+                    </button>`;
+                }).join('');
+                return `
+                    <section>
+                        <h3 class="mb-2 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">${titel}${actief[key].length ? ` · ${actief[key].length}` : ''}</h3>
+                        ${waarden.length ? `<div class="flex flex-wrap gap-2">${knoppen}</div>` : `<p class="text-sm text-walnut/85">${leeg}</p>`}
+                    </section>`;
+            }).join('');
+            const aantal = aantalActieveFacetten(actief);
+            document.getElementById('facet-clear-top').classList.toggle('invisible', aantal === 0);
+            const n = typeof zichtbaar === 'number' ? zichtbaar : getFilteredAndSortedRecords().length;
+            document.getElementById('facet-apply-btn').textContent = `Toon ${n} ${n === 1 ? 'plaat' : 'platen'}`;
+        }
+
+        function openFacetPanel() {
+            const modal = document.getElementById('facet-modal');
+            modal.classList.remove('hidden');
+            renderFacetPanel();
+            document.getElementById('facet-close-btn').focus({ preventScroll: true });
+        }
+        function closeFacetPanel() {
+            const modal = document.getElementById('facet-modal');
+            if (modal.classList.contains('hidden')) return;
+            modal.classList.add('hidden');
+            const btn = document.getElementById('facet-filter-btn');
+            if (btn) btn.focus({ preventScroll: true });
+        }
+        function clearFacets() {
+            const keuze = huidigeFacetKeuze();
+            FACET_SOORTEN.forEach(({ key }) => keuze[key].clear());
+            render();
+        }
+
         function render() {
             refreshPlatoMatches();
             const total = state.records.length;
@@ -4877,6 +5070,11 @@
             const grid = document.getElementById('vinyl-grid');
             const emptyState = document.getElementById('empty-state');
             const visibleRecords = getFilteredAndSortedRecords();
+            const facetsActief = updateFacetUI(visibleRecords.length);
+            document.getElementById('empty-state-title').textContent = facetsActief ? 'Geen platen gevonden met deze filters' : 'Geen platen gevonden in deze bak';
+            document.getElementById('empty-state-text').classList.toggle('hidden', facetsActief);
+            document.getElementById('reset-filters-btn').classList.toggle('hidden', facetsActief);
+            document.getElementById('empty-facet-clear').classList.toggle('hidden', !facetsActief);
 
             if (visibleRecords.length === 0) {
                 grid.innerHTML = '';
@@ -4895,10 +5093,7 @@
                     const safeArtist = escapeHtml(record.artist);
                     const safeAlbum = escapeHtml(record.album);
                     const safeArtwork = escapeHtml(sanitizeImageUrl(record.artwork));
-                    const year = record.releaseYear || extractYear(record.releaseDate);
-                    const genre = escapeHtml(record.genre || '');
-                    const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
-                    const lpFormat = estimateLpFormat(record.totalDurationMs, trackCount);
+                    const platoTag = renderPlatoRecordTag(record, 'list');
                     const statusBadge = getRecordStatusBadge(record);
 
                     return `
@@ -4915,13 +5110,7 @@
                             <div class="flex-1 min-w-0">
                                 <p class="text-xs sm:text-sm font-bold text-ink truncate group-hover:text-burnt transition">${safeArtist}</p>
                                 <h3 class="font-serif font-normal text-sm sm:text-base text-walnut truncate">${safeAlbum}</h3>
-                                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] sm:text-[11px] font-mono text-walnut/85">
-                                    ${year ? `<span class="font-bold text-ink">${escapeHtml(year)}</span>` : ''}
-                                    ${lpFormat ? `<span>&bull; ${escapeHtml(lpFormat)}</span>` : ''}
-                                    ${trackCount > 0 ? `<span>&bull; ${trackCount} tr.</span>` : ''}
-                                    ${genre ? `<span class="px-1.5 py-0.2 bg-paper rounded border border-walnut/15">${genre}</span>` : ''}
-                                    ${renderPlatoRecordTag(record, 'list')}
-                                </div>
+                                ${platoTag ? `<div class="flex flex-wrap items-center gap-1.5 mt-1">${platoTag}</div>` : ''}
                             </div>
 
                             <div class="shrink-0">
@@ -4941,15 +5130,7 @@
                 const safeArtist = escapeHtml(record.artist);
                 const safeAlbum = escapeHtml(record.album);
                 const safeArtwork = escapeHtml(sanitizeImageUrl(record.artwork));
-                const year = record.releaseYear || extractYear(record.releaseDate);
-                const genre = escapeHtml(record.genre || '');
-                const trackCount = Array.isArray(record.tracks) ? record.tracks.length : 0;
-                const lpFormat = estimateLpFormat(record.totalDurationMs, trackCount);
                 const statusBadge = getRecordStatusBadge(record);
-
-                const metaParts = [];
-                if (year) metaParts.push(escapeHtml(year));
-                if (lpFormat) metaParts.push(escapeHtml(lpFormat));
 
                 return `
                     <article data-action="open-detail" data-id="${safeId}" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt rounded-xl">
@@ -4980,7 +5161,7 @@
                             </div>
                         </div>
 
-                        <!-- Artiest (dikgedrukt boven), Titel (normaal daaronder) & Metadata -->
+                        <!-- Alleen artiest en titel; jaar, formaat en categorie staan op de detailpagina (en in het filterpaneel) -->
                         <div class="flex-1 flex flex-col px-0.5">
                             <p class="text-xs sm:text-sm font-bold text-ink line-clamp-1 group-hover:text-burnt transition">
                                 ${safeArtist}
@@ -4988,10 +5169,6 @@
                             <h3 class="font-serif font-normal text-sm sm:text-base text-walnut leading-snug line-clamp-1 mt-0.5">
                                 ${safeAlbum}
                             </h3>
-                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] sm:text-[11px] font-mono text-walnut/85">
-                                ${metaParts.length > 0 ? `<span class="font-bold text-ink/80">${metaParts.join(' &bull; ')}</span>` : ''}
-                                ${genre ? `<span class="px-1.5 py-0.2 bg-cardboard rounded border border-walnut/15 truncate max-w-[110px]">${genre}</span>` : ''}
-                            </div>
                         </div>
                     </article>
                 `;
@@ -5572,6 +5749,11 @@
             });
 
             const localInput = document.getElementById('local-filter-input');
+            // Op de telefoon is de zoekbalk smal naast de Filter-knop: daar een korte hint
+            const zoekHint = window.matchMedia ? window.matchMedia('(min-width: 640px)') : null;
+            const zetZoekHint = () => { localInput.placeholder = zoekHint && zoekHint.matches ? 'Zoek in je bak' : 'Zoek'; };
+            zetZoekHint();
+            if (zoekHint && zoekHint.addEventListener) zoekHint.addEventListener('change', zetZoekHint);
             const clearLocalBtn = document.getElementById('clear-local-filter-btn');
 
             localInput.addEventListener('input', (e) => {
@@ -5602,6 +5784,30 @@
             document.getElementById('sort-select').addEventListener('change', (e) => {
                 state.sortBy = e.target.value;
                 render();
+            });
+
+            // Filterpaneel
+            document.getElementById('facet-filter-btn').addEventListener('click', openFacetPanel);
+            document.getElementById('facet-close-btn').addEventListener('click', closeFacetPanel);
+            document.getElementById('facet-apply-btn').addEventListener('click', closeFacetPanel);
+            document.getElementById('facet-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'facet-modal') { closeFacetPanel(); return; }
+                const chip = e.target.closest('.facet-chip');
+                if (!chip) return;
+                const set = huidigeFacetKeuze()[chip.dataset.facetSoort];
+                const waarde = chip.dataset.facetWaarde;
+                if (set.has(waarde)) set.delete(waarde); else set.add(waarde);
+                render();
+                // Focus terug op dezelfde knop na het opnieuw tekenen
+                const zelfde = [...document.querySelectorAll('#facet-body .facet-chip')]
+                    .find(c => c.dataset.facetSoort === chip.dataset.facetSoort && c.dataset.facetWaarde === waarde);
+                if (zelfde) zelfde.focus({ preventScroll: true });
+            });
+            document.addEventListener('click', (e) => {
+                if (e.target.closest('[data-facet-clear]')) clearFacets();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeFacetPanel();
             });
 
             document.getElementById('reset-filters-btn').addEventListener('click', () => {
