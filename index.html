@@ -726,6 +726,25 @@
         #ververs-plaat.draait svg { animation: spinSlow 0.9s linear infinite; }
         @media (prefers-reduced-motion: reduce) { #ververs-plaat.draait svg { animation: none; } }
 
+        /* ===== Toevoegen en zoeken uit elkaar (2026-12-20n) =====
+           Telefoon: bovenin een knop "+ Plaat toevoegen" die het toevoegscherm als blad van onderen opent.
+           Computer: het veld bovenin blijft. Het plusje in de werkbalk alleen op de computer. */
+        .sheet-greep { display: none; }
+        @media (max-width: 639px) {
+            #api-search-form { display: none !important; }
+            #open-manual-btn { display: none !important; }
+            #search-modal { align-items: flex-end; padding: 0; }
+            #search-modal > div {
+                max-width: none; max-height: none; border-radius: 24px 24px 0 0; border-width: 2px 0 0;
+                height: calc(100% - env(safe-area-inset-top, 0px) - 14px);
+                animation: bladOmhoog .28s cubic-bezier(.2, .8, .2, 1);
+            }
+            #search-modal .sheet-greep { display: block; width: 38px; height: 5px; border-radius: 3px; background: rgb(var(--c-walnut) / 0.3); margin: 0 auto 8px; }
+            #search-modal .blad-voet { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+        }
+        @keyframes bladOmhoog { from { transform: translateY(100%); } to { transform: none; } }
+        @media (prefers-reduced-motion: reduce) { #search-modal > div { animation: none; } }
+
     </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-burnt selection:text-paper overflow-x-hidden">
@@ -765,7 +784,13 @@
                 </button>
             </div>
 
-            <!-- Zoekbalk om nieuwe platen toe te voegen (verborgen in alleen-lezen modus) -->
+            <!-- Telefoon: knop die het toevoegscherm opent (verborgen in alleen-lezen modus) -->
+            <button id="open-add-btn" type="button" class="sm:hidden w-full h-11 flex items-center justify-center gap-2 bg-burnt hover:bg-burnt-hover text-paper font-bold text-[15px] rounded-xl shadow-sm transition cursor-pointer">
+                <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="2.6" d="M12 5v14M5 12h14"/></svg>
+                Plaat toevoegen
+            </button>
+
+            <!-- Computer: zoekbalk om nieuwe platen toe te voegen (verborgen in alleen-lezen modus) -->
             <form id="api-search-form" class="flex-1 max-w-xl w-full flex items-center gap-2">
                 <div class="relative flex-1 min-w-0">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-burnt/15 text-burnt pointer-events-none">
@@ -774,7 +799,8 @@
                     <input
                         type="text"
                         id="api-search-input"
-                        placeholder="Zoek artiest of album..."
+                        placeholder="Plaat toevoegen: artiest of album..."
+                        aria-label="Plaat toevoegen: zoek een artiest of album"
                         autocomplete="off"
                         class="w-full pl-14 pr-9 py-2 sm:py-2.5 bg-cardboard/80 border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/60 focus:outline-none focus:ring-2 focus:ring-burnt focus:bg-paper transition"
                     >
@@ -851,7 +877,7 @@
                         <input
                             type="text"
                             id="local-filter-input"
-                            placeholder="Zoek"
+                            placeholder="Zoek in je bak"
                             aria-label="Zoek in je bak"
                             class="w-full pl-8 pr-7 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
                         >
@@ -937,7 +963,7 @@
             </div>
             <h2 id="empty-state-title" class="font-serif text-xl font-bold text-ink mb-1">Geen platen gevonden in deze bak</h2>
             <p id="empty-state-text" class="text-sm text-walnut/80 max-w-md mx-auto mb-5">
-                Pas je filters aan of zoek bovenin naar een artiest of album om je vinyl-wishlist te vullen.
+                Pas je filters aan, of voeg bovenin een plaat toe om je bak te vullen.
             </p>
             <button id="reset-filters-btn" type="button" class="min-h-[44px] px-4 py-2 bg-walnut text-paper text-sm font-semibold rounded-xl hover:bg-ink transition cursor-pointer">
                 Toon alle platen
@@ -953,7 +979,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20m (als app: tabbalk, vegen, verversen, offline)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20n (toevoegknop, resultaten tijdens typen)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -1211,26 +1237,38 @@
     <!-- ===================================================================== -->
     <div id="search-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-x-hidden">
         <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <h2 class="font-serif text-lg sm:text-xl font-bold text-ink truncate">Kies een album voor je platenbak</h2>
-                    <p id="search-query-label" class="text-xs text-walnut mt-0.5 truncate">Zoekresultaten</p>
+            <div class="px-4 sm:px-6 pt-2 sm:pt-4 pb-3.5 bg-cardboard border-b border-walnut/20">
+                <div class="sheet-greep" aria-hidden="true"></div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <h2 class="font-serif text-xl font-bold text-ink truncate">Plaat toevoegen</h2>
+                        <p id="search-query-label" class="text-xs text-walnut mt-0.5 truncate">Nieuwe plaat voor je bak of verlanglijst</p>
+                    </div>
+                    <button id="close-search-modal" type="button" aria-label="Sluiten" class="w-10 h-10 flex items-center justify-center rounded-xl bg-paper/70 text-walnut hover:bg-walnut/10 transition cursor-pointer shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
                 </div>
-                <button id="close-search-modal" type="button" aria-label="Sluiten" class="p-1.5 rounded-xl text-walnut hover:bg-walnut/10 transition cursor-pointer shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
+                <form id="add-search-form" class="relative mt-3" role="search" autocomplete="off">
+                    <svg class="w-5 h-5 text-burnt absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="2.4" d="M12 5v14M5 12h14"/></svg>
+                    <input type="text" id="add-search-input" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                        placeholder="Zoek een album om toe te voegen" aria-label="Zoek een album om toe te voegen"
+                        class="w-full h-12 pl-10 pr-10 bg-paper border-2 border-burnt rounded-xl text-base text-ink placeholder:text-walnut/60 focus:outline-none focus:ring-4 focus:ring-burnt/20">
+                    <button type="button" id="clear-add-search-btn" aria-label="Zoektekst wissen" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-walnut/15 hover:bg-walnut/25 text-ink flex items-center justify-center transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </form>
             </div>
 
             <div id="search-results-body" class="p-3.5 sm:p-6 overflow-y-auto overflow-x-hidden flex flex-col gap-3 flex-1">
                 <!-- Zoekresultaten worden hier geladen -->
             </div>
 
-            <div class="px-6 py-3 bg-cardboard/70 border-t border-walnut/15 flex items-center justify-between text-xs text-walnut">
-                <span>Niet gevonden wat je zoekt?</span>
-                <button id="switch-to-manual-btn" type="button" class="font-bold text-burnt hover:underline cursor-pointer">
-                    + Handmatig invoeren
+            <div class="blad-voet px-4 sm:px-6 py-3 bg-cardboard/70 border-t border-walnut/15 flex items-center justify-between text-sm text-walnut">
+                <span>Niet gevonden?</span>
+                <button id="switch-to-manual-btn" type="button" class="min-h-[44px] px-1 font-bold text-burnt hover:underline cursor-pointer">
+                    + Zelf invullen
                 </button>
             </div>
         </div>
@@ -1667,6 +1705,8 @@
             const importInput = document.getElementById('import-input');
 
             if (apiSearchForm) apiSearchForm.classList.toggle('hidden', isReadOnly);
+            const openAddBtn = document.getElementById('open-add-btn');
+            if (openAddBtn) openAddBtn.classList.toggle('hidden', isReadOnly);
             if (openManualBtn) openManualBtn.classList.toggle('hidden', isReadOnly);
             if (importLabelBtn) importLabelBtn.classList.toggle('hidden', isReadOnly);
             if (importInput) importInput.disabled = isReadOnly;
@@ -3619,7 +3659,7 @@
             return String(text).replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
         }
 
-        async function searchMusicBrainzAlbums(query) {
+        async function searchMusicBrainzAlbums(query, nogActueel) {
             try {
                 // Je weet niet waar de artiest ophoudt en de titel begint ("wu tang clan legendary weapons"),
                 // dus we proberen alle splitsingen in één zoekopdracht, plus de hele tekst als titel.
@@ -3648,6 +3688,7 @@
                 let res = null;
                 for (let poging = 0; poging < PAUZES.length; poging++) {
                     if (PAUZES[poging]) await new Promise(r => setTimeout(r, PAUZES[poging]));
+                    if (nogActueel && !nogActueel()) return [];
                     res = await fetch(url, { headers: { 'Accept': 'application/json' } });
                     if (res.ok || (res.status !== 503 && res.status !== 429)) break;
                 }
@@ -3698,14 +3739,38 @@
 
         let huidigeZoekId = 0;
 
-        async function searchAlbums(query) {
+        // Toevoegscherm zonder zoekopdracht: korte uitleg in plaats van resultaten
+        function toonToevoegUitleg() {
+            huidigeZoekId++;
+            lastApiSearchResults = [];
+            const body = document.getElementById('search-results-body');
+            document.getElementById('search-query-label').textContent = 'Nieuwe plaat voor je bak of verlanglijst';
+            body.dataset.zoekterm = '';
+            body.dataset.lijstLeeg = '';
+            body.innerHTML = `
+                <div class="text-center py-10 px-4">
+                    <p class="font-serif text-lg font-bold text-ink mb-1">Welke plaat wil je toevoegen?</p>
+                    <p class="text-sm text-walnut">Typ een artiest of album. De resultaten verschijnen tijdens het typen.</p>
+                </div>`;
+        }
+
+        // opties.live: zoeken tijdens het typen. iTunes meteen, MusicBrainz pas als je even niet typt
+        // (MusicBrainz staat maar één vraag per seconde toe). De vorige resultaten blijven staan tot de nieuwe er zijn.
+        async function searchAlbums(query, opties = {}) {
             const modal = document.getElementById('search-modal');
             const label = document.getElementById('search-query-label');
             const body = document.getElementById('search-results-body');
+            const toevoegVeld = document.getElementById('add-search-input');
+            const live = Boolean(opties.live);
 
             modal.classList.remove('hidden');
-            label.textContent = `Zoekresultaten voor "${query}" (iTunes & MusicBrainz)`;
-            body.innerHTML = `
+            if (toevoegVeld && !live && toevoegVeld.value.trim() !== query) {
+                toevoegVeld.value = query;
+                const wis = document.getElementById('clear-add-search-btn');
+                if (wis) wis.classList.toggle('hidden', !query);
+            }
+            label.textContent = `Resultaten voor "${query}" uit iTunes en MusicBrainz`;
+            if (!(live && body.querySelector('[data-action="preview-result"]'))) body.innerHTML = `
                 <div class="py-12 flex flex-col items-center justify-center text-walnut">
                     <div class="w-12 h-12 rounded-full bg-vinyl flex items-center justify-center animate-spin-slow mb-3 border-2 border-mustard">
                         <div class="w-3.5 h-3.5 rounded-full bg-burnt"></div>
@@ -3721,7 +3786,10 @@
                 // MusicBrainz is vaak traag of druk. Daarom niet erop wachten: eerst de iTunes-resultaten tonen,
                 // MusicBrainz komt erbij zodra het antwoordt (de app probeert het daar een paar keer).
                 const zoekId = ++huidigeZoekId;
-                const mbPromise = searchMusicBrainzAlbums(query);
+                const nogActueel = () => zoekId === huidigeZoekId && !modal.classList.contains('hidden');
+                const mbPromise = live
+                    ? new Promise(r => setTimeout(r, 900)).then(() => nogActueel() ? searchMusicBrainzAlbums(query, nogActueel) : [])
+                    : searchMusicBrainzAlbums(query, nogActueel);
                 const [itunesAlbumNL, itunesSongNL, itunesAlbumUS] = await Promise.all([
                     fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=NL&entity=album&limit=20`).catch(() => ({ results: [] })),
                     fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=NL&entity=song&limit=20`).catch(() => ({ results: [] })),
@@ -3928,6 +3996,7 @@
                 if (body.querySelector('[data-action="preview-result"]') || body.dataset.lijstLeeg === '1') toon(mbResults, false);
             } catch (error) {
                 console.error('Zoekfout:', error);
+                if (live && body.querySelector('[data-action="preview-result"]')) return;
                 body.innerHTML = `
                     <div class="text-center py-10 px-4">
                         <p class="font-serif text-lg font-bold text-burnt mb-1">Verbinding met database mislukt</p>
@@ -5912,8 +5981,79 @@
                 apiInput.focus();
             });
 
+            // ---- Toevoegscherm: zoeken tijdens het typen ----
+            const addInput = document.getElementById('add-search-input');
+            const clearAddBtn = document.getElementById('clear-add-search-btn');
+            const addModal = document.getElementById('search-modal');
+            let liveTimer = null;
+            let laatsteLive = '';
+            const LIVE_PAUZE = 500;   // ms na de laatste letter
+            const LIVE_MIN = 3;       // pas zoeken vanaf 3 tekens
+
+            const openToevoegScherm = (tekst = '') => {
+                if (cloudState.sharedViewUid) { showToast('Zoeken & toevoegen is uitgeschakeld in een gedeelde bak.', 'info'); return false; }
+                const wasDicht = addModal.classList.contains('hidden');
+                addModal.classList.remove('hidden');
+                if (tekst) addInput.value = tekst;
+                clearAddBtn.classList.toggle('hidden', !addInput.value);
+                if (!addInput.value.trim()) toonToevoegUitleg();
+                // Direct in de tik focussen, anders komt het toetsenbord op de iPhone niet omhoog
+                addInput.focus();
+                const eind = addInput.value.length;
+                if (wasDicht && !tekst && eind) addInput.select();
+                else addInput.setSelectionRange(eind, eind);
+                return true;
+            };
+            const liveZoeken = () => {
+                clearTimeout(liveTimer);
+                const q = addInput.value.trim();
+                clearAddBtn.classList.toggle('hidden', addInput.value.length === 0);
+                if (!q) { laatsteLive = ''; toonToevoegUitleg(); return; }
+                if (q.length < LIVE_MIN) return;
+                liveTimer = setTimeout(() => {
+                    if (q === laatsteLive || addModal.classList.contains('hidden')) return;
+                    laatsteLive = q;
+                    searchAlbums(q, { live: true });
+                }, LIVE_PAUZE);
+            };
+
+            document.getElementById('open-add-btn').addEventListener('click', () => openToevoegScherm());
+            addInput.addEventListener('input', liveZoeken);
+            clearAddBtn.addEventListener('click', () => {
+                addInput.value = '';
+                laatsteLive = '';
+                clearTimeout(liveTimer);
+                clearAddBtn.classList.add('hidden');
+                toonToevoegUitleg();
+                addInput.focus();
+            });
+            document.getElementById('add-search-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                clearTimeout(liveTimer);
+                const q = addInput.value.trim();
+                if (!q) { showToast('Typ eerst een artiest of albumnaam.', 'info'); return; }
+                addInput.blur();   // toetsenbord weg, zodat je de resultaten ziet
+                const body = document.getElementById('search-results-body');
+                if (q === laatsteLive && body.dataset.zoekterm === q) return;
+                laatsteLive = q;
+                searchAlbums(q);
+            });
+
+            // Computer: typ je in het veld bovenin, dan gaat het toevoegscherm open en typ je daar verder
+            let kopTimer = null;
+            const naarToevoegScherm = () => {
+                const q = apiInput.value;
+                apiInput.value = '';
+                clearApiBtn.classList.add('hidden');
+                if (openToevoegScherm(q)) liveZoeken();
+            };
+            apiInput.addEventListener('input', () => {
+                clearTimeout(kopTimer);
+                if (apiInput.value.trim().length >= LIVE_MIN) kopTimer = setTimeout(naarToevoegScherm, LIVE_PAUZE);
+            });
             document.getElementById('api-search-form').addEventListener('submit', (e) => {
                 e.preventDefault();
+                clearTimeout(kopTimer);
                 if (cloudState.sharedViewUid) { showToast('Zoeken & toevoegen is uitgeschakeld in een gedeelde bak.', 'info'); return; }
                 const query = apiInput.value.trim();
                 if (!query) {
@@ -5921,6 +6061,9 @@
                     apiInput.focus();
                     return;
                 }
+                apiInput.value = '';
+                clearApiBtn.classList.add('hidden');
+                laatsteLive = query;
                 searchAlbums(query);
             });
 
@@ -5934,7 +6077,7 @@
             const localInput = document.getElementById('local-filter-input');
             // Op de telefoon is de zoekbalk smal naast de Filter-knop: daar een korte hint
             const zoekHint = window.matchMedia ? window.matchMedia('(min-width: 640px)') : null;
-            const zetZoekHint = () => { localInput.placeholder = zoekHint && zoekHint.matches ? 'Zoek in je bak' : 'Zoek'; };
+            const zetZoekHint = () => { localInput.placeholder = 'Zoek in je bak'; };
             zetZoekHint();
             if (zoekHint && zoekHint.addEventListener) zoekHint.addEventListener('change', zetZoekHint);
             const clearLocalBtn = document.getElementById('clear-local-filter-btn');
