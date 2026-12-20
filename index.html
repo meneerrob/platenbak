@@ -12,24 +12,24 @@
         (function () {
             var KEY = 'platenbak-weergave';
             // Thema's: voeg hier later een naam toe, met een eigen CSS-blok [data-thema="..."] en kleuren voor de adresbalk.
-            var THEMAS = ['platenbak', 'bon', 'jazz', 'binnenhoes'];
+            var THEMAS = ['platenbak', 'bon', 'jazz', 'wutang'];
             var MODI = ['auto', 'licht', 'donker'];
             var ADRESBALK = {
                 platenbak: { licht: '#F7F2E7', donker: '#1C1815' },
                 bon: { licht: '#FBFAF6' },
                 jazz: { licht: '#0C3536', donker: '#0C3536' },
-                binnenhoes: { licht: '#EEF0FB' }
+                wutang: { licht: '#0B0B0B', donker: '#0B0B0B' }
             };
             // Welke thema's een donkere versie hebben. De rest blijft licht, ook als Donker gekozen is.
             var HEEFT_DONKER = { platenbak: true };
             // Thema's die zelf al donker zijn: altijd donker, de keuze Licht/Donker/Automatisch doet dan niets.
-            var ALTIJD_DONKER = { jazz: true };
-            // Oude thema's die niet meer bestaan vallen terug op Platenbak (Hoesarchief is vervangen door Jazzclub).
+            var ALTIJD_DONKER = { jazz: true, wutang: true };
+            // Oude thema's die niet meer bestaan vallen terug op Platenbak (Hoesarchief is vervangen door Jazzclub, Binnenhoes door Wu Tang).
             // Letters per thema: alleen laden als dat thema gekozen wordt.
             var LETTERS = {
                 bon: 'https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap',
                 jazz: 'https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Work+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap',
-                binnenhoes: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;600;700&display=swap'
+                wutang: 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Archivo:wght@400;500;600;700;800&display=swap'
             };
             function laadLetters(thema) {
                 var url = LETTERS[thema];
@@ -361,29 +361,37 @@
             --font-mono: "DM Mono", ui-monospace, monospace;
         }
         [data-thema="jazz"] .font-serif { font-weight: 700; }
-        [data-thema="binnenhoes"] {
-            --c-paper: 238 240 251;        /* #EEF0FB */
-            --c-cardboard: 255 255 255;    /* wit */
-            --c-walnut: 69 69 94;          /* #45455E */
-            --c-ink: 26 26 46;             /* #1A1A2E */
-            --c-burnt: 35 64 216;          /* #2340D8, licht erop 6,6:1 */
-            --c-burnt-hover: 26 50 176;
-            --c-wanted: 200 25 79;         /* #C8194F */
-            --c-mustard: 255 194 60;       /* #FFC23C */
-            --c-mustard-hover: 245 178 31;
-            --c-onmustard: 26 26 46;
-            --c-olive: 0 100 98;           /* #006462 */
-            --c-vinyl: 26 26 46;
-            --dot: rgba(35, 64, 216, 0.07);
-            --shadow-rgb: 26, 26, 46;
-            --scroll-track: #FFFFFF; --scroll-thumb: #C5C8E8; --scroll-thumb-hover: #45455E;
-            --stamp-bought-border: #006462; --stamp-bought-text: #006462; --stamp-bought-bg: rgba(255, 255, 255, 0.96);
-            --stamp-wanted-border: #C8194F; --stamp-wanted-text: #C8194F; --stamp-wanted-bg: rgba(255, 255, 255, 0.96);
-            --stamp-borrowed-border: #8A5300; --stamp-borrowed-text: #8A5300; --stamp-borrowed-bg: rgba(255, 255, 255, 0.96);
-            --font-sans: "Rubik", system-ui, sans-serif;
-            --font-serif: "Fredoka", "Rubik", sans-serif;
-            --font-mono: "Fredoka", "Rubik", sans-serif;
+        /* Wu Tang: zwart met geel als accent en lichtgrijze tekst. Altijd donker. Vette, hoekige koppen.
+           Statussen: Gezocht geel, Gekocht wit, Geleend grijs.
+           Contrast nagerekend (WCAG, minimaal 4,5:1): lichtgrijs op zwart 15,5:1 (op kaart 13,4:1), bijtekst 9,6:1 (8,3:1),
+           geel 13,5:1 (op kaart 11,7:1), zwart op de gele knop 13,5:1, grijs 7,8:1 (6,8:1), wit 19,7:1. */
+        [data-thema="wutang"] {
+            --c-paper: 11 11 11;           /* #0B0B0B zwart */
+            --c-cardboard: 28 28 28;       /* #1C1C1C */
+            --c-walnut: 181 181 181;       /* #B5B5B5 grijze bijtekst */
+            --c-ink: 228 228 228;          /* #E4E4E4 lichtgrijs */
+            --c-burnt: 255 209 0;          /* #FFD100 geel, zwart erop 13,5:1 */
+            --c-burnt-hover: 255 222 77;   /* #FFDE4D */
+            --c-wanted: 255 209 0;         /* Gezocht: geel */
+            --c-mustard: 163 163 163;      /* Geleend: grijs #A3A3A3 */
+            --c-mustard-hover: 184 184 184;
+            --c-onmustard: 11 11 11;
+            --c-olive: 255 255 255;        /* Gekocht: wit */
+            --c-vinyl: 0 0 0;
+            --dot: rgba(255, 209, 0, 0.05);
+            --shadow-rgb: 0, 0, 0;
+            --scroll-track: #1C1C1C; --scroll-thumb: #3A3A3A; --scroll-thumb-hover: #FFD100;
+            --stamp-bought-border: #FFFFFF; --stamp-bought-text: #FFFFFF; --stamp-bought-bg: rgba(11, 11, 11, 0.94);
+            --stamp-wanted-border: #FFD100; --stamp-wanted-text: #FFD100; --stamp-wanted-bg: rgba(11, 11, 11, 0.94);
+            --stamp-borrowed-border: #A3A3A3; --stamp-borrowed-text: #C4C4C4; --stamp-borrowed-bg: rgba(11, 11, 11, 0.94);
+            --font-sans: "Archivo", system-ui, sans-serif;
+            --font-serif: "Bebas Neue", "Archivo", sans-serif;
+            --font-mono: "Archivo", system-ui, sans-serif;
         }
+        /* Schakelaars: wit bolletje op geel in plaats van wit op wit */
+        [data-thema="wutang"] .menu-switch:checked { background: rgb(var(--c-burnt)); }
+        [data-thema="wutang"] .font-serif { font-weight: 400; letter-spacing: 0.03em; }
+        [data-thema="wutang"] .font-mono { font-weight: 800; letter-spacing: 0.06em; }
 
         /* ===== Menu ===== */
         .menu-switch {
@@ -417,14 +425,14 @@
         }
 
         /* Lichtere bijtekst (walnoot op 55-60%) haalt op donker en in de nieuwe thema's geen 4,5:1; daar iets voller. */
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .text-walnut\/55,
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .text-walnut\/60,
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/55::placeholder,
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/60::placeholder {
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .text-walnut\/55,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .text-walnut\/60,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .placeholder\:text-walnut\/55::placeholder,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .placeholder\:text-walnut\/60::placeholder {
             color: rgb(var(--c-walnut) / 0.8);
         }
         /* Nieuwe thema's: alle lichtere bijtekst iets voller, zodat ook kleine tekst 4,5:1 haalt. */
-        :is([data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) :is(.text-walnut\/70, .text-walnut\/75, .text-walnut\/80, .text-walnut\/55, .text-walnut\/60, footer) {
+        :is([data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) :is(.text-walnut\/70, .text-walnut\/75, .text-walnut\/80, .text-walnut\/55, .text-walnut\/60, footer) {
             color: rgb(var(--c-walnut) / 0.92);
         }
         /* De plaat zelf is zwart: op een donkere ondergrond een dun randje zodat hij loskomt. */
@@ -893,7 +901,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20g (rustiger overzicht, filterpaneel)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20h (thema Wu Tang)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -1066,10 +1074,10 @@
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="platenbak" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#F7F2E7 0 50%, #D95D39 50% 75%, #3A2E28 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenbak</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="bon" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#FBFAF6 0 50%, #B50900 50% 75%, #FFD400 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenzaak-bon</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="jazz" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#0C3536 0 50%, #FF9142 50% 75%, #F5ECD7 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Jazzclub</span></button>
-                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="binnenhoes" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#EEF0FB 0 50%, #2340D8 50% 75%, #FF6F9C 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Binnenhoes</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="wutang" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#0B0B0B 0 50%, #FFD100 50% 75%, #B5B5B5 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Wu Tang</span></button>
                             </div>
                             <p class="text-xs text-walnut/85 px-1">Een thema verandert de kleuren en letters. Hoezen blijven altijd op volle kleur.</p>
-                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Platenzaak-bon en Binnenhoes hebben (nog) geen donkere modus en blijven licht. Jazzclub is zelf donker en blijft altijd donker.</span></p>
+                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Platenzaak-bon heeft (nog) geen donkere modus en blijft licht. Jazzclub en Wu Tang zijn zelf donker en blijven altijd donker.</span></p>
                         </div>
                     </div>
                     <p class="text-xs text-walnut/85 px-1.5" id="weergave-opslag"></p>
@@ -2298,7 +2306,7 @@
             main: 'Menu', account: 'Account', delen: 'Delen en privacy', volgen: 'Bakken die ik volg',
             backup: 'Back-up', weergave: 'Weergave', review: 'Review of tip', inbox: 'Ingestuurde reviews', login: 'Inloggen'
         };
-        const THEMA_NAMEN = { platenbak: 'Platenbak', bon: 'Platenzaak-bon', jazz: 'Jazzclub', binnenhoes: 'Binnenhoes' };
+        const THEMA_NAMEN = { platenbak: 'Platenbak', bon: 'Platenzaak-bon', jazz: 'Jazzclub', wutang: 'Wu Tang' };
         const MODUS_NAMEN = { auto: 'Automatisch', licht: 'Licht', donker: 'Donker' };
         let menuPagina = 'main';
 
