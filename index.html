@@ -434,6 +434,20 @@
         /* Hoezen altijd op volle kleur: geen filter, geen dimmen in donkere modus. */
         [data-kleur="donker"] img { filter: none; }
 
+        /* ===== Indrukken (button press): knop veert kort naar 95% en terug; kaarten en brede knoppen 97%.
+           Werkt met de losse eigenschap "scale", zodat bestaande transforms (zoals verschuiven) blijven werken. */
+        .druk-in { animation: drukIn .09s ease-out forwards; }
+        .druk-in.druk-zacht { animation-name: drukInZacht; }
+        .druk-uit { animation: drukUit .32s cubic-bezier(.34, 1.56, .64, 1); }
+        .druk-uit.druk-zacht { animation-name: drukUitZacht; }
+        @keyframes drukIn { from { scale: 1; } to { scale: .95; } }
+        @keyframes drukInZacht { from { scale: 1; } to { scale: .97; } }
+        @keyframes drukUit { from { scale: .95; } to { scale: 1; } }
+        @keyframes drukUitZacht { from { scale: .97; } to { scale: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+            .druk-in, .druk-uit { animation: none; }
+        }
+
         /* ===== Schuivende markering in knoppenrijen (segmentknoppen) =====
            Elke rij met data-seg krijgt één losse markering (.seg-thumb) die naar de gekozen knop schuift.
            De knop zelf houdt zijn kleurklassen (bg-walnut enz.), maar die achtergrond wordt hier doorzichtig
@@ -695,7 +709,7 @@
                 </div>
                 <button
                     type="submit"
-                    class="px-3.5 sm:px-4 py-2 sm:py-2.5 bg-burnt hover:bg-burnt-hover active:scale-[0.98] text-paper font-semibold text-sm rounded-xl shadow-sm transition cursor-pointer shrink-0"
+                    class="px-3.5 sm:px-4 py-2 sm:py-2.5 bg-burnt hover:bg-burnt-hover text-paper font-semibold text-sm rounded-xl shadow-sm transition cursor-pointer shrink-0"
                 >
                     Zoek
                 </button>
@@ -840,7 +854,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20b (schuivende knoppen)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20c (knoppen indrukken)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -3666,7 +3680,7 @@
                                 class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
                                     alreadyInList
                                         ? 'bg-olive/20 text-olive border border-olive/30 cursor-default'
-                                        : 'bg-burnt hover:bg-burnt-hover text-paper shadow-sm active:scale-95'
+                                        : 'bg-burnt hover:bg-burnt-hover text-paper shadow-sm'
                                 }"
                             >
                                 ${alreadyInList ? '✓ In bak' : '+ Toevoegen'}
@@ -4426,7 +4440,7 @@
             if (!it) return '';
             return `
                 <a href="${escapeHtml(getPlatoOfferUrl(it))}" target="_blank" rel="noopener noreferrer"
-                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-onmustard bg-mustard hover:bg-mustard-hover active:scale-[0.99] transition shadow-xs flex items-center justify-between gap-2">
+                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-onmustard bg-mustard hover:bg-mustard-hover transition shadow-xs flex items-center justify-between gap-2">
                     <span class="min-w-0 truncate">Aanbieding bij Plato${it.f ? ` • ${escapeHtml(it.f)}` : ''}</span>
                     <span class="font-mono shrink-0">${escapeHtml(it.p ? formatEuro(it.p) : '')} ↗</span>
                 </a>`;
@@ -5348,7 +5362,7 @@
                                         data-action="toggle-shop-menu"
                                         aria-expanded="false"
                                         aria-controls="shop-menu"
-                                        class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#007782] hover:bg-[#005F68] active:scale-[0.99] transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                        class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#007782] hover:bg-[#005F68] transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                                     >
                                         <span>Nu kopen</span>
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -5363,7 +5377,7 @@
                                     href="${vintedUrl}"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#007782] hover:bg-[#005F68] active:scale-[0.99] transition shadow-xs text-center block"
+                                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#007782] hover:bg-[#005F68] transition shadow-xs text-center block"
                                 >
                                     Verkoop op Vinted
                                 </a>
@@ -6069,6 +6083,66 @@
             }
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
             else start();
+        })();
+    </script>
+
+    <!-- Indrukken: bij elke knop, link en plaatkaart een korte "button press". Los van de rest van de app. -->
+    <script>
+        (function () {
+            var DOEL = 'button, a[href], [role="button"], [data-action], [data-menu-go], [data-menu-back], label[for], summary';
+            var minder = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+            var ingedrukt = null;
+
+            function vind(el) {
+                var d = el && el.closest ? el.closest(DOEL) : null;
+                if (!d) return null;
+                if (d.disabled || d.getAttribute('aria-disabled') === 'true') return null;
+                // Knoppen in een knoppenrij hebben al de schuivende markering
+                if (d.parentElement && d.parentElement.hasAttribute('data-seg')) return null;
+                // Grote vlakken (zoals de achtergrond van een venster) niet laten indrukken
+                if (d.offsetWidth > 700 || d.offsetHeight > 500) return null;
+                return d;
+            }
+            function zacht(d) {
+                return d.matches('[data-action="open-detail"]') || d.offsetWidth > 260 || d.offsetHeight > 120;
+            }
+            function los(d) {
+                if (!d) return;
+                d.classList.remove('druk-in');
+                d.classList.remove('druk-uit');
+                void d.offsetWidth;
+                d.classList.add('druk-uit');
+            }
+            function in_(d) {
+                if (minder && minder.matches) return;
+                d.classList.remove('druk-uit');
+                d.classList.toggle('druk-zacht', zacht(d));
+                d.classList.add('druk-in');
+                ingedrukt = d;
+            }
+            document.addEventListener('pointerdown', function (e) {
+                if (e.button !== 0) return;
+                var d = vind(e.target);
+                if (d) in_(d);
+            }, true);
+            function eind(e) {
+                if (!ingedrukt) return;
+                var d = ingedrukt;
+                ingedrukt = null;
+                if (e && e.type === 'pointercancel') { d.classList.remove('druk-in'); return; }
+                los(d);
+            }
+            document.addEventListener('pointerup', eind, true);
+            document.addEventListener('pointercancel', eind, true);
+            // Toetsenbord (Enter/spatie): alleen het terugveren laten zien
+            document.addEventListener('click', function (e) {
+                if (e.detail !== 0 || (minder && minder.matches)) return;
+                var d = vind(e.target);
+                if (d) { d.classList.toggle('druk-zacht', zacht(d)); los(d); }
+            }, true);
+            document.addEventListener('animationend', function (e) {
+                if (e.animationName.indexOf('drukUit') === 0) e.target.classList.remove('druk-uit', 'druk-zacht');
+            });
         })();
     </script>
 </body>
