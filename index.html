@@ -863,7 +863,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20d (uitklappende kaart)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20e (uitklappende kaart, hoes landt naadloos)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -5180,6 +5180,8 @@
                 return;
             }
             const card = cardEl && isElementVisible(cardEl) ? cardEl : null;
+            // Haal het indruk-effect van de kaart weg, anders meten we een iets kleinere kaart
+            if (card) card.classList.remove('druk-in', 'druk-uit', 'druk-zacht');
             const cardRect = card ? card.getBoundingClientRect() : null;
             const from = getCardCover(cardEl);
             const fromRect = card && isElementVisible(from) ? from.getBoundingClientRect() : null;
@@ -5190,6 +5192,10 @@
             if (body) body.scrollTop = 0;
             const panel = detailPanel(modal);
             const panelRect = panel.getBoundingClientRect();
+            // Eindplek van de hoes meten vóórdat het venster zelf beweegt, anders landt de vliegende hoes
+            // net naast de echte en verspringt hij op het eind.
+            const to = getDetailCover();
+            const toRect = to ? to.getBoundingClientRect() : null;
             const { backdrop, shell } = makeExpandLayers(modal, panel, cardRect ? panelRect : null);
 
             const anims = [];
@@ -5204,15 +5210,13 @@
                 ));
                 anims.push(panel.animate(
                     [
-                        { opacity: 0, transform: 'translateY(10px)' },
-                        { opacity: 0, transform: 'translateY(10px)', offset: 0.45 },
-                        { opacity: 1, transform: 'none' }
+                        { opacity: 0 },
+                        { opacity: 0, offset: 0.45 },
+                        { opacity: 1 }
                     ],
-                    { duration: EXPAND_OPEN_MS + 60, easing: 'ease-out', fill: 'forwards' }
+                    { duration: EXPAND_OPEN_MS, easing: 'ease-out', fill: 'forwards' }
                 ));
-                const to = getDetailCover();
                 if (fromRect && to) {
-                    const toRect = to.getBoundingClientRect();
                     flight = flyCover(to, toRect, fromRect, toRect, EXPAND_OPEN_MS);
                     modal.classList.add('cover-flying');
                 }
