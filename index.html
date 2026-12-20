@@ -678,11 +678,11 @@
                     </div>
                 </div>
 
-                <!-- Menuknop: rondje met je initiaal (uitgelogd: poppetje; in een gedeelde bak: "Eigen bak") -->
-                <button id="open-auth-btn" type="button" aria-label="Menu openen" class="relative w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer shrink-0">
-                    <span id="menu-btn-face" class="w-10 h-10 rounded-full bg-walnut text-paper border-2 border-walnut flex items-center justify-center font-serif font-bold text-lg leading-none">
-                        <span id="auth-btn-label" class="max-w-[115px] truncate">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+                <!-- Menuknop: hamburger (drie streepjes) in de kleuren van het thema, ingelogd en uitgelogd; in een gedeelde bak: "Eigen bak" -->
+                <button id="open-auth-btn" type="button" aria-label="Menu openen" class="relative w-11 h-11 flex items-center justify-center transition cursor-pointer shrink-0">
+                    <span id="menu-btn-face" class="w-11 h-11 rounded-xl bg-cardboard text-walnut border border-walnut/30 hover:bg-mustard/25 hover:text-ink flex items-center justify-center transition">
+                        <span id="auth-btn-label" class="max-w-[115px] truncate flex items-center justify-center">
+                            <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="2.2" d="M4 7h16M4 12h16M4 17h16"/></svg>
                         </span>
                     </span>
                     <span id="auth-status-dot" class="hidden"></span>
@@ -863,7 +863,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20e (uitklappende kaart, hoes landt naadloos)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20f (hamburgermenu, zonder Parental Advisory)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2296,16 +2296,11 @@
                 btn.setAttribute('aria-label', 'Naar je eigen bak');
                 return;
             }
-            btn.className = 'relative w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer shrink-0';
-            if (soort === 'initiaal') {
-                face.className = 'w-10 h-10 rounded-full bg-walnut text-paper border-2 border-walnut flex items-center justify-center font-serif font-bold text-lg leading-none';
-                label.textContent = (tekst.trim()[0] || '?').toUpperCase();
-                btn.setAttribute('aria-label', `Menu openen (ingelogd als ${tekst})`);
-            } else {
-                face.className = 'w-10 h-10 rounded-full bg-cardboard text-walnut border-2 border-walnut/30 hover:bg-mustard/25 flex items-center justify-center';
-                label.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
-                btn.setAttribute('aria-label', 'Menu openen');
-            }
+            // Altijd dezelfde hamburgerknop; je initiaal staat in het menu bij je profiel.
+            btn.className = 'relative w-11 h-11 flex items-center justify-center transition cursor-pointer shrink-0';
+            face.className = 'w-11 h-11 rounded-xl bg-cardboard text-walnut border border-walnut/30 hover:bg-mustard/25 hover:text-ink flex items-center justify-center transition';
+            label.innerHTML = '<svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="2.2" d="M4 7h16M4 12h16M4 17h16"/></svg>';
+            btn.setAttribute('aria-label', soort === 'initiaal' ? `Menu openen (ingelogd als ${tekst})` : 'Menu openen');
         }
 
         function renderMenu() {
@@ -3900,12 +3895,6 @@
                                 class="w-full h-full object-contain"
                             >
                             <div class="sleeve-wear absolute inset-0"></div>
-                            ${details.explicit ? `
-                                <div class="explicit-badge absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[8px] font-mono font-bold uppercase tracking-tighter text-center">
-                                    <div>PARENTAL</div>
-                                    <div class="text-[7px] border-t border-ink/40 mt-0.5 pt-0.5">ADVISORY</div>
-                                </div>
-                            ` : ''}
                         </div>
                     </div>
 
@@ -4988,13 +4977,6 @@
                                 </div>
                                 ${renderPlatoRecordTag(record, 'grid')}
 
-                                <!-- Explicit / Parental Advisory stempel rechtsboven -->
-                                ${record.explicit ? `
-                                    <div class="explicit-badge absolute top-2 right-2 px-1.5 py-0.5 rounded text-[7px] sm:text-[8px] font-mono font-bold uppercase tracking-tighter text-center" title="Explicit Content">
-                                        <div>PARENTAL</div>
-                                        <div class="text-[6px] sm:text-[7px] border-t border-ink/40 mt-0.5 pt-0.5">ADVISORY</div>
-                                    </div>
-                                ` : ''}
                             </div>
                         </div>
 
@@ -5423,12 +5405,6 @@
                                 class="w-full h-full object-contain"
                             >
                             <div class="sleeve-wear absolute inset-0"></div>
-                            ${record.explicit ? `
-                                <div class="explicit-badge absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[8px] font-mono font-bold uppercase tracking-tighter text-center">
-                                    <div>PARENTAL</div>
-                                    <div class="text-[7px] border-t border-ink/40 mt-0.5 pt-0.5">ADVISORY</div>
-                                </div>
-                            ` : ''}
                         </div>
                     </div>
 
