@@ -901,7 +901,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20j (slimmer zoeken, MusicBrainz opnieuw bij drukte)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20k (iTunes direct, MusicBrainz komt erbij)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -3562,18 +3562,23 @@
                     const words = normalizeSearchTerm(query).split(' ').filter(Boolean).map(mbEscape);
                     const delen = [`releasegroup:(${words.join(' ')})`];
                     for (let k = 1; k < words.length && k <= 4; k++) {
+                        // Eerst artiest, dan titel ("wu tang chamber music")
                         delen.push(`(artist:(${words.slice(0, k).join(' ')}) AND releasegroup:(${words.slice(k).join(' ')}))`);
+                        // Eerst titel, dan artiest ("chamber music wu tang")
+                        const n = words.length - k;
+                        delen.push(`(releasegroup:(${words.slice(0, n).join(' ')}) AND artist:(${words.slice(n).join(' ')}))`);
                     }
                     mbQuery = delen.join(' OR ');
                 }
                 const encoded = encodeURIComponent(mbQuery);
                 const url = `https://musicbrainz.org/ws/2/release-group/?query=${encoded}&type=album&fmt=json&limit=25`;
                 // MusicBrainz weigert zoekopdrachten vaak even met "503 busy" als het druk is.
-                // Dan na een korte pauze nog een paar keer proberen (samen hooguit ~6 seconden),
-                // anders vallen albums als Legendary Weapons weg.
+                // Dan na een korte pauze nog een paar keer proberen (samen hooguit ~15 seconden; de iTunes-
+                // resultaten staan dan al in beeld), anders vallen albums als Legendary Weapons weg.
+                const PAUZES = [0, 1000, 1500, 2000, 3000, 3500, 4000];
                 let res = null;
-                for (let poging = 0; poging < 4; poging++) {
-                    if (poging > 0) await new Promise(r => setTimeout(r, 1000 * poging));
+                for (let poging = 0; poging < PAUZES.length; poging++) {
+                    if (PAUZES[poging]) await new Promise(r => setTimeout(r, PAUZES[poging]));
                     res = await fetch(url, { headers: { 'Accept': 'application/json' } });
                     if (res.ok || (res.status !== 503 && res.status !== 429)) break;
                 }
@@ -3622,6 +3627,8 @@
             if (body && body.dataset.zoekterm) searchAlbums(body.dataset.zoekterm);
         });
 
+        let huidigeZoekId = 0;
+
         async function searchAlbums(query) {
             const modal = document.getElementById('search-modal');
             const label = document.getElementById('search-query-label');
@@ -3642,12 +3649,16 @@
                 const normalizedSearch = normalizeSearchTerm(query);
                 const encodedQuery = encodeURIComponent(normalizedSearch);
 
-                const [itunesAlbumNL, itunesSongNL, itunesAlbumUS, mbResults] = await Promise.all([
+                // MusicBrainz is vaak traag of druk. Daarom niet erop wachten: eerst de iTunes-resultaten tonen,
+                // MusicBrainz komt erbij zodra het antwoordt (de app probeert het daar een paar keer).
+                const zoekId = ++huidigeZoekId;
+                const mbPromise = searchMusicBrainzAlbums(query);
+                const [itunesAlbumNL, itunesSongNL, itunesAlbumUS] = await Promise.all([
                     fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=NL&entity=album&limit=20`).catch(() => ({ results: [] })),
                     fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=NL&entity=song&limit=20`).catch(() => ({ results: [] })),
-                    fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=US&entity=album&limit=15`).catch(() => ({ results: [] })),
-                    searchMusicBrainzAlbums(query)
+                    fetchItunesData(`https://itunes.apple.com/search?term=${encodedQuery}&country=US&entity=album&limit=15`).catch(() => ({ results: [] }))
                 ]);
+                if (zoekId !== huidigeZoekId) return;
 
                 const albumsFromSongs = [];
                 const seenSongColIds = new Set();
@@ -3695,6 +3706,7 @@
                     });
                 }
 
+                const toon = (mbResults, mbBezig) => {
                 const combinedRaw = [...itunesItems, ...mbResults];
 
                 const dedupedMap = new Map();
@@ -3753,12 +3765,27 @@
 
                 lastApiSearchResults = uniqueResults.slice(0, 25);
 
-                const mbNotitie = mbResults.mbDruk ? `
+                const mbNotitie = mbBezig ? `
+                    <div class="mt-3 p-3 rounded-xl bg-cardboard/60 border border-walnut/15 text-sm text-walnut flex items-center gap-2.5" aria-live="polite">
+                        <span class="w-4 h-4 rounded-full border-2 border-walnut/30 border-t-burnt animate-spin shrink-0" aria-hidden="true"></span>
+                        <span>Nog aan het zoeken in MusicBrainz (verzamelalbums, oudere platen)…</span>
+                    </div>` : mbResults.mbDruk ? `
                     <div class="mt-3 p-3 rounded-xl bg-cardboard border border-walnut/20 text-sm text-ink flex flex-wrap items-center justify-between gap-2">
                         <span>MusicBrainz was even te druk, dus sommige platen (zoals verzamelalbums) ontbreken misschien.</span>
                         <button type="button" data-zoek-opnieuw class="min-h-[44px] px-3 rounded-xl bg-walnut hover:bg-ink text-paper text-sm font-semibold transition cursor-pointer">Opnieuw zoeken</button>
                     </div>` : '';
 
+                body.dataset.lijstLeeg = lastApiSearchResults.length === 0 ? '1' : '';
+                if (lastApiSearchResults.length === 0 && mbBezig) {
+                    body.innerHTML = `
+                        <div class="py-12 flex flex-col items-center justify-center text-walnut">
+                            <div class="w-12 h-12 rounded-full bg-vinyl flex items-center justify-center animate-spin-slow mb-3 border-2 border-mustard">
+                                <div class="w-3.5 h-3.5 rounded-full bg-burnt"></div>
+                            </div>
+                            <p class="text-sm font-medium">Niets in iTunes, nu nog zoeken in MusicBrainz…</p>
+                        </div>`;
+                    return;
+                }
                 if (lastApiSearchResults.length === 0) {
                     body.innerHTML = `
                         <div class="text-center py-10 px-4">
@@ -3823,6 +3850,13 @@
                     `;
                 }).join('') + mbNotitie;
                 body.dataset.zoekterm = query;
+                };
+
+                toon([], true);
+                const mbResults = await mbPromise;
+                // Alleen bijwerken als je nog naar dezelfde lijst kijkt (niet na een nieuwe zoekopdracht of in een voorbeeld)
+                if (zoekId !== huidigeZoekId || modal.classList.contains('hidden')) return;
+                if (body.querySelector('[data-action="preview-result"]') || body.dataset.lijstLeeg === '1') toon(mbResults, false);
             } catch (error) {
                 console.error('Zoekfout:', error);
                 body.innerHTML = `
