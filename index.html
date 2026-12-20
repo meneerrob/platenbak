@@ -901,7 +901,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20i (slimmer zoeken)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20j (slimmer zoeken, MusicBrainz opnieuw bij drukte)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -3568,10 +3568,16 @@
                 }
                 const encoded = encodeURIComponent(mbQuery);
                 const url = `https://musicbrainz.org/ws/2/release-group/?query=${encoded}&type=album&fmt=json&limit=25`;
-                const res = await fetch(url, {
-                    headers: { 'Accept': 'application/json' }
-                });
-                if (!res.ok) return [];
+                // MusicBrainz weigert zoekopdrachten vaak even met "503 busy" als het druk is.
+                // Dan na een korte pauze nog een paar keer proberen (samen hooguit ~6 seconden),
+                // anders vallen albums als Legendary Weapons weg.
+                let res = null;
+                for (let poging = 0; poging < 4; poging++) {
+                    if (poging > 0) await new Promise(r => setTimeout(r, 1000 * poging));
+                    res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                    if (res.ok || (res.status !== 503 && res.status !== 429)) break;
+                }
+                if (!res || !res.ok) { const leeg = []; leeg.mbDruk = true; return leeg; }
                 const data = await res.json();
                 const groups = Array.isArray(data['release-groups']) ? data['release-groups'] : [];
 
@@ -3606,9 +3612,15 @@
                     });
             } catch (err) {
                 console.warn('MusicBrainz zoekopdracht overgeslagen:', err);
-                return [];
+                const leeg = []; leeg.mbDruk = true; return leeg;
             }
         }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('[data-zoek-opnieuw]')) return;
+            const body = document.getElementById('search-results-body');
+            if (body && body.dataset.zoekterm) searchAlbums(body.dataset.zoekterm);
+        });
 
         async function searchAlbums(query) {
             const modal = document.getElementById('search-modal');
@@ -3723,13 +3735,29 @@
                 uniqueResults.sort((a, b) => {
                     const hayA = searchTokens(`${a.artistName} ${a.collectionName}`).join(' ');
                     const hayB = searchTokens(`${b.artistName} ${b.collectionName}`).join(' ');
+                    // Bijzaken (instrumentaal, karaoke, tribute) zakken, tenzij je erom vroeg
+                    const bijzaak = (hay) => /\b(instrumental|instrumentals|karaoke|tribute|acapella|a cappella)\b/.test(hay) && !/\b(instrumental|karaoke|tribute|acapella|cappella)\b/.test(queryTokens.join(' '));
+                    if (bijzaak(hayA) !== bijzaak(hayB)) return bijzaak(hayA) ? 1 : -1;
                     const matchesA = queryTokens.filter(t => hayA.includes(t)).length;
                     const matchesB = queryTokens.filter(t => hayB.includes(t)).length;
                     if (matchesB !== matchesA) return matchesB - matchesA;
+                    // Gelijkspel: een album waarvan de titel precies in je zoektekst staat gaat voor
+                    const zoek = queryTokens.join(' ');
+                    const titelA = searchTokens(a.collectionName).join(' ');
+                    const titelB = searchTokens(b.collectionName).join(' ');
+                    const titelInA = titelA && zoek.includes(titelA);
+                    const titelInB = titelB && zoek.includes(titelB);
+                    if (titelInA !== titelInB) return titelInA ? -1 : 1;
                     return (a.collectionName || '').length - (b.collectionName || '').length;
                 });
 
                 lastApiSearchResults = uniqueResults.slice(0, 25);
+
+                const mbNotitie = mbResults.mbDruk ? `
+                    <div class="mt-3 p-3 rounded-xl bg-cardboard border border-walnut/20 text-sm text-ink flex flex-wrap items-center justify-between gap-2">
+                        <span>MusicBrainz was even te druk, dus sommige platen (zoals verzamelalbums) ontbreken misschien.</span>
+                        <button type="button" data-zoek-opnieuw class="min-h-[44px] px-3 rounded-xl bg-walnut hover:bg-ink text-paper text-sm font-semibold transition cursor-pointer">Opnieuw zoeken</button>
+                    </div>` : '';
 
                 if (lastApiSearchResults.length === 0) {
                     body.innerHTML = `
@@ -3737,7 +3765,9 @@
                             <p class="font-serif text-lg font-bold text-ink mb-1">Geen albums gevonden</p>
                             <p class="text-sm text-walnut">Probeer een andere zoekterm of voeg de LP handmatig toe via de knop hieronder.</p>
                         </div>
+                        ${mbNotitie}
                     `;
+                    body.dataset.zoekterm = query;
                     return;
                 }
 
@@ -3791,7 +3821,8 @@
                             </button>
                         </div>
                     `;
-                }).join('');
+                }).join('') + mbNotitie;
+                body.dataset.zoekterm = query;
             } catch (error) {
                 console.error('Zoekfout:', error);
                 body.innerHTML = `
