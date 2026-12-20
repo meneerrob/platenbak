@@ -12,20 +12,23 @@
         (function () {
             var KEY = 'platenbak-weergave';
             // Thema's: voeg hier later een naam toe, met een eigen CSS-blok [data-thema="..."] en kleuren voor de adresbalk.
-            var THEMAS = ['platenbak', 'bon', 'archief', 'binnenhoes'];
+            var THEMAS = ['platenbak', 'bon', 'jazz', 'binnenhoes'];
             var MODI = ['auto', 'licht', 'donker'];
             var ADRESBALK = {
                 platenbak: { licht: '#F7F2E7', donker: '#1C1815' },
                 bon: { licht: '#FBFAF6' },
-                archief: { licht: '#F2EFE8' },
+                jazz: { licht: '#0C3536', donker: '#0C3536' },
                 binnenhoes: { licht: '#EEF0FB' }
             };
             // Welke thema's een donkere versie hebben. De rest blijft licht, ook als Donker gekozen is.
             var HEEFT_DONKER = { platenbak: true };
+            // Thema's die zelf al donker zijn: altijd donker, de keuze Licht/Donker/Automatisch doet dan niets.
+            var ALTIJD_DONKER = { jazz: true };
+            // Oude thema's die niet meer bestaan vallen terug op Platenbak (Hoesarchief is vervangen door Jazzclub).
             // Letters per thema: alleen laden als dat thema gekozen wordt.
             var LETTERS = {
                 bon: 'https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap',
-                archief: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,600;62..125,700;62..125,800&display=swap',
+                jazz: 'https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Work+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap',
                 binnenhoes: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;600;700&display=swap'
             };
             function laadLetters(thema) {
@@ -53,6 +56,7 @@
             var huidig = lees();
 
             function kleur() {
+                if (ALTIJD_DONKER[huidig.thema]) return 'donker';
                 if (!HEEFT_DONKER[huidig.thema]) return 'licht';
                 if (huidig.modus === 'auto') return (mq && mq.matches) ? 'donker' : 'licht';
                 return huidig.modus;
@@ -78,7 +82,8 @@
                 THEMAS: THEMAS,
                 MODI: MODI,
                 HEEFT_DONKER: HEEFT_DONKER,
-                get: function () { return { modus: huidig.modus, thema: huidig.thema, kleur: kleur(), heeftDonker: !!HEEFT_DONKER[huidig.thema] }; },
+                ALTIJD_DONKER: ALTIJD_DONKER,
+                get: function () { return { modus: huidig.modus, thema: huidig.thema, kleur: kleur(), heeftDonker: !!HEEFT_DONKER[huidig.thema], altijdDonker: !!ALTIJD_DONKER[huidig.thema] }; },
                 // Zet een nieuwe keuze (deels mag: { modus: 'donker' }). Bewaart op dit apparaat en past meteen toe.
                 zet: function (nieuw) {
                     huidig = schoon({
@@ -329,31 +334,33 @@
             --font-serif: "Archivo Narrow", "Arial Narrow", sans-serif;
             --font-mono: "Courier Prime", "Courier New", monospace;
         }
-        [data-thema="archief"] {
-            --c-paper: 242 239 232;        /* #F2EFE8 archiefgrijs */
-            --c-cardboard: 230 226 217;    /* #E6E2D9 */
-            --c-walnut: 74 70 64;          /* #4A4640 */
-            --c-ink: 13 13 13;             /* #0D0D0D */
-            --c-burnt: 36 66 212;          /* #2442D4 archiefblauw, wit erop 6,5:1 */
-            --c-burnt-hover: 26 51 174;
-            --c-wanted: 192 34 26;         /* #C0221A */
-            --c-mustard: 255 204 0;        /* #FFCC00 */
-            --c-mustard-hover: 240 189 0;
-            --c-onmustard: 13 13 13;
-            --c-olive: 23 90 53;           /* #175A35 */
-            --c-vinyl: 13 13 13;
-            --dot: rgba(13, 13, 13, 0.06);
-            --shadow-rgb: 13, 13, 13;
-            --scroll-track: #E6E2D9; --scroll-thumb: #BDB9B0; --scroll-thumb-hover: #4A4640;
-            --stamp-bought-border: #175A35; --stamp-bought-text: #175A35; --stamp-bought-bg: rgba(242, 239, 232, 0.96);
-            --stamp-wanted-border: #C0221A; --stamp-wanted-text: #C0221A; --stamp-wanted-bg: rgba(242, 239, 232, 0.96);
-            --stamp-borrowed-border: #7A5600; --stamp-borrowed-text: #7A5600; --stamp-borrowed-bg: rgba(242, 239, 232, 0.96);
-            --font-sans: "Archivo", system-ui, sans-serif;
-            --font-serif: "Archivo", system-ui, sans-serif;
-            --font-mono: "Archivo", system-ui, sans-serif;
+        /* Jazzclub: diep teal met crème tekst en oranje als opvallende kleur. Altijd donker.
+           Contrast nagerekend (WCAG, minimaal 4,5:1): crème op teal 11,3:1 (op kaart 9,1:1), bijtekst 8,9:1 (7,1:1),
+           oranje op teal 5,9:1 (op kaart 4,8:1), teal op de oranje knop 5,9:1, mosterd 7,8:1, mintgroen 7,8:1. */
+        [data-thema="jazz"] {
+            --c-paper: 12 53 54;           /* #0C3536 diep teal */
+            --c-cardboard: 19 69 69;       /* #134545 iets lichter teal */
+            --c-walnut: 221 210 184;       /* #DDD2B8 gedempt crème */
+            --c-ink: 245 236 215;          /* #F5ECD7 crème */
+            --c-burnt: 255 145 66;         /* #FF9142 oranje, teal erop 5,9:1 */
+            --c-burnt-hover: 255 168 102;  /* #FFA866 */
+            --c-wanted: 255 158 114;       /* #FF9E72 */
+            --c-mustard: 242 190 74;       /* #F2BE4A */
+            --c-mustard-hover: 247 204 110;
+            --c-onmustard: 12 53 54;       /* teal op mosterd: 7,8:1 */
+            --c-olive: 156 211 166;        /* #9CD3A6 mintgroen */
+            --c-vinyl: 10 22 22;           /* plaat blijft (bijna) zwart */
+            --dot: rgba(245, 236, 215, 0.06);
+            --shadow-rgb: 0, 0, 0;
+            --scroll-track: #134545; --scroll-thumb: #2E6463; --scroll-thumb-hover: #DDD2B8;
+            --stamp-bought-border: #9CD3A6; --stamp-bought-text: #B4E0BC; --stamp-bought-bg: rgba(12, 53, 54, 0.94);
+            --stamp-wanted-border: #FF9142; --stamp-wanted-text: #FFAD7A; --stamp-wanted-bg: rgba(12, 53, 54, 0.94);
+            --stamp-borrowed-border: #F2BE4A; --stamp-borrowed-text: #F5CB6E; --stamp-borrowed-bg: rgba(12, 53, 54, 0.94);
+            --font-sans: "Work Sans", system-ui, sans-serif;
+            --font-serif: "Josefin Sans", "Work Sans", sans-serif;
+            --font-mono: "DM Mono", ui-monospace, monospace;
         }
-        [data-thema="archief"] .font-serif { font-stretch: 112%; font-weight: 800; letter-spacing: -0.01em; }
-        [data-thema="archief"] .font-mono { font-stretch: 75%; font-weight: 700; }
+        [data-thema="jazz"] .font-serif { font-weight: 700; }
         [data-thema="binnenhoes"] {
             --c-paper: 238 240 251;        /* #EEF0FB */
             --c-cardboard: 255 255 255;    /* wit */
@@ -410,14 +417,14 @@
         }
 
         /* Lichtere bijtekst (walnoot op 55-60%) haalt op donker en in de nieuwe thema's geen 4,5:1; daar iets voller. */
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .text-walnut\/55,
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .text-walnut\/60,
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/55::placeholder,
-        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/60::placeholder {
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .text-walnut\/55,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .text-walnut\/60,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/55::placeholder,
+        :is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) .placeholder\:text-walnut\/60::placeholder {
             color: rgb(var(--c-walnut) / 0.8);
         }
         /* Nieuwe thema's: alle lichtere bijtekst iets voller, zodat ook kleine tekst 4,5:1 haalt. */
-        :is([data-thema="bon"], [data-thema="archief"], [data-thema="binnenhoes"]) :is(.text-walnut\/70, .text-walnut\/75, .text-walnut\/80, .text-walnut\/55, .text-walnut\/60, footer) {
+        :is([data-thema="bon"], [data-thema="jazz"], [data-thema="binnenhoes"]) :is(.text-walnut\/70, .text-walnut\/75, .text-walnut\/80, .text-walnut\/55, .text-walnut\/60, footer) {
             color: rgb(var(--c-walnut) / 0.92);
         }
         /* De plaat zelf is zwart: op een donkere ondergrond een dun randje zodat hij loskomt. */
@@ -810,7 +817,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-19d (nieuw menu en thema's)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20a (thema Jazzclub)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -982,11 +989,11 @@
                             <div role="radiogroup" aria-labelledby="thema-title" class="grid grid-cols-4 gap-1">
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="platenbak" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#F7F2E7 0 50%, #D95D39 50% 75%, #3A2E28 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenbak</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="bon" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#FBFAF6 0 50%, #B50900 50% 75%, #FFD400 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenzaak-bon</span></button>
-                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="archief" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#F2EFE8 0 50%, #2442D4 50% 75%, #0D0D0D 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Hoes&shy;archief</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="jazz" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#0C3536 0 50%, #FF9142 50% 75%, #F5ECD7 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Jazzclub</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="binnenhoes" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#EEF0FB 0 50%, #2340D8 50% 75%, #FF6F9C 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Binnenhoes</span></button>
                             </div>
                             <p class="text-xs text-walnut/85 px-1">Een thema verandert de kleuren en letters. Hoezen blijven altijd op volle kleur.</p>
-                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Platenzaak-bon, Hoesarchief en Binnenhoes hebben (nog) geen donkere modus. Kies je er een, dan blijft de app licht.</span></p>
+                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Platenzaak-bon en Binnenhoes hebben (nog) geen donkere modus en blijven licht. Jazzclub is zelf donker en blijft altijd donker.</span></p>
                         </div>
                     </div>
                     <p class="text-xs text-walnut/85 px-1.5" id="weergave-opslag"></p>
@@ -2194,7 +2201,7 @@
             main: 'Menu', account: 'Account', delen: 'Delen en privacy', volgen: 'Bakken die ik volg',
             backup: 'Back-up', weergave: 'Weergave', review: 'Review of tip', inbox: 'Ingestuurde reviews', login: 'Inloggen'
         };
-        const THEMA_NAMEN = { platenbak: 'Platenbak', bon: 'Platenzaak-bon', archief: 'Hoesarchief', binnenhoes: 'Binnenhoes' };
+        const THEMA_NAMEN = { platenbak: 'Platenbak', bon: 'Platenzaak-bon', jazz: 'Jazzclub', binnenhoes: 'Binnenhoes' };
         const MODUS_NAMEN = { auto: 'Automatisch', licht: 'Licht', donker: 'Donker' };
         let menuPagina = 'main';
 
@@ -2275,7 +2282,7 @@
             const w = window.PlatenbakWeergave ? window.PlatenbakWeergave.get() : { modus: 'auto', thema: 'platenbak', heeftDonker: true };
             zet('menu-sub-weergave', w.heeftDonker
                 ? `${MODUS_NAMEN[w.modus] || ''} · thema ${THEMA_NAMEN[w.thema] || ''}`
-                : `Thema ${THEMA_NAMEN[w.thema] || ''} · altijd licht`);
+                : `Thema ${THEMA_NAMEN[w.thema] || ''} · altijd ${w.altijdDonker ? 'donker' : 'licht'}`);
             const adminRij = document.getElementById('admin-menu-row');
             if (adminRij) adminRij.classList.toggle('hidden', !isAdminUser());
             const adminBadge = document.getElementById('admin-menu-badge');
@@ -2325,7 +2332,9 @@
             });
             const uitleg = document.getElementById('weergave-uitleg');
             if (uitleg) {
-                uitleg.textContent = w.heeftDonker === false
+                uitleg.textContent = w.altijdDonker
+                    ? `Het thema ${THEMA_NAMEN[w.thema] || ''} is zelf donker, dus de app blijft donker. Je keuze hierboven geldt weer zodra je Platenbak kiest.`
+                    : w.heeftDonker === false
                     ? `Het thema ${THEMA_NAMEN[w.thema] || ''} heeft (nog) geen donkere modus, dus de app blijft licht. Je keuze hierboven geldt weer zodra je Platenbak kiest.`
                     : (WEERGAVE_UITLEG[w.modus] || '');
             }
@@ -2346,7 +2355,9 @@
                 const snap = await getDoc(doc(cloudState.db, 'users', uid, 'settings', 'weergave'));
                 if (snap.exists()) {
                     const data = snap.data() || {};
-                    window.PlatenbakWeergave.zet({ modus: data.modus, thema: data.thema });
+                    const nu = window.PlatenbakWeergave.zet({ modus: data.modus, thema: data.thema });
+                    // Thema bestaat niet meer (zoals het oude Hoesarchief): het account krijgt meteen de nieuwe keuze.
+                    if (data.thema && data.thema !== nu.thema) await saveWeergaveToAccount();
                 } else {
                     // Nog niets in het account: neem de keuze van dit apparaat mee
                     await saveWeergaveToAccount();
