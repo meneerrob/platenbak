@@ -979,7 +979,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20n (toevoegknop, resultaten tijdens typen)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20o (toevoegknop, resultaten tijdens typen, tik op tab = naar boven)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -6069,6 +6069,12 @@
 
             document.querySelectorAll('.status-tab').forEach(btn => {
                 btn.addEventListener('click', () => {
+                    // Nog eens tikken op de tab waar je al bent: lijst schuift in één beweging naar boven
+                    if (btn.getAttribute('data-status') === state.statusFilter) {
+                        const rustig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: rustig ? 'auto' : 'smooth' });
+                        return;
+                    }
                     state.statusFilter = btn.getAttribute('data-status');
                     render();
                 });
