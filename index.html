@@ -434,6 +434,29 @@
         /* Hoezen altijd op volle kleur: geen filter, geen dimmen in donkere modus. */
         [data-kleur="donker"] img { filter: none; }
 
+        /* ===== Schuivende markering in knoppenrijen (segmentknoppen) =====
+           Elke rij met data-seg krijgt één losse markering (.seg-thumb) die naar de gekozen knop schuift.
+           De knop zelf houdt zijn kleurklassen (bg-walnut enz.), maar die achtergrond wordt hier doorzichtig
+           zodra de markering klaarstaat. Zonder JavaScript blijft alles zoals het was. */
+        [data-seg] { position: relative; isolation: isolate; }
+        [data-seg] > :not(.seg-thumb) { position: relative; z-index: 1; }
+        .seg-thumb {
+            position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+            background-color: rgb(var(--c-walnut));
+            box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12);
+            transition: transform .32s cubic-bezier(.22, 1, .36, 1), width .32s cubic-bezier(.22, 1, .36, 1),
+                        height .32s cubic-bezier(.22, 1, .36, 1), background-color .32s ease, opacity .15s ease;
+            will-change: transform, width;
+        }
+        .seg-thumb.seg-direct { transition: none; }
+        [data-seg].seg-klaar > :is(.bg-walnut, .bg-wanted, .bg-olive, .bg-mustard, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]) {
+            background-color: transparent !important; box-shadow: none !important;
+        }
+        [data-seg] > button { transition-property: color, background-color, opacity; transition-duration: .25s; }
+        @media (prefers-reduced-motion: reduce) {
+            .seg-thumb { transition: none; }
+        }
+
         html, body {
             max-width: 100%;
             overflow-x: hidden;
@@ -703,7 +726,7 @@
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
 
                 <!-- Status: segmentknop met vier even brede vakken, aantal klein onder het woord -->
-                <div class="grid grid-cols-4 gap-1 bg-paper/70 p-1 rounded-xl border border-walnut/15 w-full lg:w-auto lg:min-w-[380px]" role="tablist" aria-label="Status">
+                <div data-seg="status" class="grid grid-cols-4 gap-1 bg-paper/70 p-1 rounded-xl border border-walnut/15 w-full lg:w-auto lg:min-w-[380px]" role="tablist" aria-label="Status">
                     <button type="button" data-status="all" class="status-tab">
                         <span class="block leading-tight">Alles</span>
                         <span id="count-all" class="status-count block font-mono text-[11px] leading-tight mt-0.5">0</span>
@@ -766,7 +789,7 @@
                     </div>
 
                     <!-- Weergave-toggle (Hoezen-grid vs. Compacte lijst) -->
-                    <div class="flex items-center bg-paper border border-walnut/25 rounded-xl p-0.5 shrink-0" title="Wissel weergave">
+                    <div data-seg="weergave-bak" class="flex items-center bg-paper border border-walnut/25 rounded-xl p-0.5 shrink-0" title="Wissel weergave">
                         <button id="view-grid-btn" type="button" aria-label="Hoezenweergave" class="p-1.5 rounded-lg transition cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
@@ -817,7 +840,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20a (thema Jazzclub)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20b (schuivende knoppen)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -975,7 +998,7 @@
                     <div>
                         <p id="weergave-title" class="mb-1.5 ml-1.5 font-mono text-[11px] uppercase tracking-wider text-walnut font-bold">Licht of donker</p>
                         <div class="rounded-2xl bg-cardboard/70 border border-walnut/15 p-2.5 space-y-2">
-                            <div role="radiogroup" aria-labelledby="weergave-title" class="grid grid-cols-3 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
+                            <div data-seg="licht-donker" role="radiogroup" aria-labelledby="weergave-title" class="grid grid-cols-3 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
                                 <button type="button" role="radio" aria-checked="false" data-weergave-modus="licht" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Licht</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-modus="donker" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Donker</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-modus="auto" class="weergave-btn min-h-[44px] py-1.5 px-1 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer flex flex-col items-center justify-center gap-0.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M10.5 18.5h3"/></svg><span>Automatisch</span></button>
@@ -1043,7 +1066,7 @@
 
                 <!-- Inloggen / account maken -->
                 <section data-menu-page="login" class="menu-page hidden px-4 pt-1 pb-6 space-y-4">
-                    <div class="grid grid-cols-2 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
+                    <div data-seg="inloggen" class="grid grid-cols-2 gap-1 bg-cardboard p-1 rounded-xl border border-walnut/20">
                         <button type="button" id="tab-login-btn" class="py-1.5 rounded-lg text-xs font-bold bg-walnut text-paper transition cursor-pointer">Inloggen</button>
                         <button type="button" id="tab-register-btn" class="py-1.5 rounded-lg text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer">Account maken</button>
                     </div>
@@ -1275,7 +1298,7 @@
                     </button>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <div id="plato-filter-bar" class="flex gap-1 bg-paper/70 p-1 rounded-xl border border-walnut/20 overflow-x-auto"></div>
+                    <div id="plato-filter-bar" data-seg="plato" class="flex gap-1 bg-paper/70 p-1 rounded-xl border border-walnut/20 overflow-x-auto"></div>
                     <input type="search" id="plato-search-input" placeholder="Zoek in aanbiedingen..." autocomplete="off" class="flex-1 min-w-0 px-3 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/60 focus:outline-none focus:ring-2 focus:ring-burnt">
                 </div>
             </div>
@@ -4832,6 +4855,8 @@
                 gridBtn.className = state.viewMode === 'grid'
                     ? 'p-1.5 rounded-lg bg-walnut text-paper transition cursor-pointer'
                     : 'p-1.5 rounded-lg text-walnut hover:bg-walnut/10 transition cursor-pointer';
+                gridBtn.setAttribute('aria-pressed', String(state.viewMode === 'grid'));
+                listBtn.setAttribute('aria-pressed', String(state.viewMode === 'list'));
                 listBtn.className = state.viewMode === 'list'
                     ? 'p-1.5 rounded-lg bg-walnut text-paper transition cursor-pointer'
                     : 'p-1.5 rounded-lg text-walnut hover:bg-walnut/10 transition cursor-pointer';
@@ -5311,7 +5336,7 @@
 
                     <div class="detail-actions flex flex-col gap-2">
                         ${!isSharedView ? `
-                            <div class="grid grid-cols-3 gap-1 p-1 bg-cardboard/70 border border-walnut/20 rounded-xl" role="radiogroup" aria-label="Status van deze plaat">
+                            <div data-seg="plaat-status" data-seg-id="${safeId}" class="grid grid-cols-3 gap-1 p-1 bg-cardboard/70 border border-walnut/20 rounded-xl" role="radiogroup" aria-label="Status van deze plaat">
                                 ${statusSwitchHtml}
                             </div>
                         ` : ''}
@@ -5925,6 +5950,126 @@
         }
 
         window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+
+    <!-- Schuivende markering voor alle knoppenrijen met data-seg (status, weergave, licht/donker, Plato, plaatstatus, inloggen).
+         Werkt los van de rest van de app: kijkt welke knop gekozen is en schuift de markering daarheen. -->
+    <script>
+        (function () {
+            var ACTIEF = ':scope > :is(.bg-walnut, .bg-wanted, .bg-olive, .bg-mustard, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"])';
+            var KLEUR = [['bg-wanted', '--c-wanted'], ['bg-olive', '--c-olive'], ['bg-mustard', '--c-mustard']];
+            // Laatste plek per rij: als een rij opnieuw getekend wordt (zoals bij de plaatstatus), schuift hij vanaf daar verder.
+            var geheugen = {};
+            var gepland = false;
+            // Rij wordt zichtbaar of verandert van maat (menu open, schermbreedte): markering meteen goed zetten, zonder schuiven.
+            var ro = window.ResizeObserver ? new ResizeObserver(function (items) {
+                var anders = false;
+                items.forEach(function (it) {
+                    if (!it.target.isConnected) { ro.unobserve(it.target); return; }
+                    var maat = Math.round(it.contentRect.width) + 'x' + Math.round(it.contentRect.height);
+                    if (it.target._segMaat !== undefined && it.target._segMaat !== maat) anders = true;
+                    it.target._segMaat = maat;
+                });
+                if (anders) plan(false);
+            }) : null;
+            var gezien = new WeakSet();
+
+            function kleurVan(knop) {
+                for (var i = 0; i < KLEUR.length; i++) if (knop.classList.contains(KLEUR[i][0])) return 'rgb(var(' + KLEUR[i][1] + '))';
+                return 'rgb(var(--c-walnut))';
+            }
+            function zet(thumb, p) {
+                thumb.style.width = p.w + 'px';
+                thumb.style.height = p.h + 'px';
+                thumb.style.transform = 'translate(' + p.x + 'px, ' + p.y + 'px)';
+                thumb.style.borderRadius = p.r;
+                thumb.style.backgroundColor = p.kleur;
+            }
+            function werkBij(rij, animeer) {
+                var knop = rij.querySelector(ACTIEF);
+                var thumb = rij.querySelector(':scope > .seg-thumb');
+                var nieuw = false;
+                if (!thumb) {
+                    thumb = document.createElement('span');
+                    thumb.className = 'seg-thumb seg-direct';
+                    thumb.setAttribute('aria-hidden', 'true');
+                    rij.insertBefore(thumb, rij.firstChild);
+                    nieuw = true;
+                }
+                if (ro && !gezien.has(rij)) { gezien.add(rij); ro.observe(rij); }
+                if (!knop) {
+                    // Niets gekozen: geen markering
+                    thumb.style.opacity = '0';
+                    rij.classList.remove('seg-klaar');
+                    return;
+                }
+                if (!rij.offsetWidth) {
+                    // Rij is verborgen (bijv. menu dicht): bij zichtbaar worden direct op de goede plek zetten
+                    thumb.dataset.verborgen = '1';
+                    return;
+                }
+                var p = {
+                    x: knop.offsetLeft, y: knop.offsetTop, w: knop.offsetWidth, h: knop.offsetHeight,
+                    r: getComputedStyle(knop).borderRadius, kleur: kleurVan(knop)
+                };
+                var naam = rij.getAttribute('data-seg') + '|' + (rij.getAttribute('data-seg-id') || '');
+                var oud = geheugen[naam];
+                var vers = oud && (Date.now() - oud.t) < 1500;
+                var waarVandaan = nieuw && vers ? oud.p : null;
+                var direct = !animeer || thumb.dataset.verborgen === '1' || (nieuw && !waarVandaan) || thumb.style.opacity === '0';
+                delete thumb.dataset.verborgen;
+                if (waarVandaan) {
+                    thumb.classList.add('seg-direct');
+                    zet(thumb, waarVandaan);
+                    void thumb.offsetWidth;
+                    direct = false;
+                }
+                thumb.classList.toggle('seg-direct', direct);
+                if (direct) void thumb.offsetWidth;
+                thumb.style.opacity = '1';
+                zet(thumb, p);
+                if (direct) requestAnimationFrame(function () { thumb.classList.remove('seg-direct'); });
+                rij.classList.add('seg-klaar');
+                geheugen[naam] = { p: p, t: Date.now() };
+            }
+            var animeerVolgende = true;
+            function plan(animeer) {
+                if (animeer === false) animeerVolgende = false;
+                if (gepland) return;
+                gepland = true;
+                requestAnimationFrame(function () {
+                    gepland = false;
+                    var a = animeerVolgende;
+                    animeerVolgende = true;
+                    document.querySelectorAll('[data-seg]').forEach(function (rij) { werkBij(rij, a); });
+                });
+            }
+            function start() {
+                plan(false);
+                new MutationObserver(function (lijst) {
+                    for (var i = 0; i < lijst.length; i++) {
+                        var m = lijst[i];
+                        var doel = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+                        if (!doel) continue;
+                        if (m.type === 'attributes' && m.target.classList && m.target.classList.contains('seg-thumb')) continue;
+                        if (m.type === 'attributes' && m.attributeName === 'class' && m.target.matches && m.target.matches('[data-seg]')) continue;
+                        if (doel.closest('[data-seg]') || (m.type === 'childList' && doel.querySelector && doel.querySelector('[data-seg]'))) { plan(true); return; }
+                    }
+                }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-checked', 'aria-pressed'] });
+                window.addEventListener('resize', function () { plan(false); });
+                // Klik in een rij: de app tekent zo'n rij soms opnieuw. Ververs dan de bewaarde plek,
+                // zodat de nieuwe markering vanaf de oude knop schuift.
+                document.addEventListener('click', function (e) {
+                    var rij = e.target.closest && e.target.closest('[data-seg]');
+                    if (!rij) return;
+                    var g = geheugen[rij.getAttribute('data-seg') + '|' + (rij.getAttribute('data-seg-id') || '')];
+                    if (g) g.t = Date.now();
+                }, true);
+                if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { plan(false); });
+            }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+            else start();
+        })();
     </script>
 </body>
 </html>
