@@ -710,6 +710,9 @@
             #toast-container { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
             /* Tijdens typen zit het toetsenbord in de weg: balk even weg */
             body.typt [data-seg="status"][role="tablist"] { transform: translateY(140%); opacity: 0; pointer-events: none; }
+            /* Naar beneden scrollen: balk en knoppen worden iets kleiner (zoals Instagram); omhoog scrollen: weer normaal (2026-12-20p) */
+            html [data-seg="status"][role="tablist"] { transform-origin: 50% 100%; transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .25s ease; }
+            body.tab-klein:not(.typt) [data-seg="status"][role="tablist"] { transform: scale(0.84) translateY(4px); }
         }
         @media (prefers-reduced-motion: reduce) {
             html [data-seg="status"][role="tablist"] { transition: none; }
@@ -979,7 +982,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20o (toevoegknop, resultaten tijdens typen, tik op tab = naar boven)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20p (toevoegknop, resultaten tijdens typen, tik op tab = naar boven, krimpende tabbalk)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -6803,6 +6806,25 @@
             document.addEventListener('focusout', function () {
                 setTimeout(function () { if (!isTypveld(document.activeElement)) document.body.classList.remove('typt'); }, 60);
             });
+
+            // Naar beneden scrollen: tabbalk krimpt iets; omhoog scrollen of bovenaan: weer normaal formaat
+            (function () {
+                var vorige = window.scrollY, klein = false, bezig = false;
+                function zet(aan) { if (aan !== klein) { klein = aan; document.body.classList.toggle('tab-klein', aan); } }
+                function kijk() {
+                    bezig = false;
+                    var y = Math.max(0, window.scrollY);
+                    var onderkant = y + window.innerHeight >= document.documentElement.scrollHeight - 4;
+                    if (y < 40) zet(false);
+                    else if (y - vorige > 6) zet(true);
+                    else if (vorige - y > 6 && !onderkant) zet(false);
+                    else return; // kleine beweging: nog niets doen, wel optellen
+                    vorige = y;
+                }
+                window.addEventListener('scroll', function () {
+                    if (!bezig) { bezig = true; requestAnimationFrame(kijk); }
+                }, { passive: true });
+            })();
 
             /* ---------- 2. Vegen om te sluiten: venster omlaag vegen sluit het ---------- */
             var VENSTERS = [
