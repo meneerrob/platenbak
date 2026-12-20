@@ -638,6 +638,15 @@
         /* Animatie hoes -> details: tijdens de vlucht verbergen we de echte hoes in het venster,
            een losse kopie vliegt erheen. Alleen transform en opacity: soepel op de telefoon. */
         #detail-modal.cover-flying .detail-cover > div { visibility: hidden; }
+        /* Uitklappende kaart: tijdens openen/sluiten neemt een losse achtergrond (.detail-backdrop) het donkere
+           scherm over en groeit een leeg vlak (.detail-shell) van de kaart naar het venster. */
+        #detail-modal.expanding { background-color: transparent !important; }
+        .detail-backdrop { position: fixed; inset: 0; background-color: rgb(var(--c-vinyl) / 0.65); pointer-events: none; will-change: opacity; }
+        .detail-shell {
+            position: fixed; pointer-events: none; transform-origin: 0 0; will-change: transform, opacity;
+            background-color: rgb(var(--c-paper)); border: 2px solid rgb(var(--c-walnut) / 0.3);
+            box-shadow: 0 25px 50px -12px rgba(var(--shadow-rgb), 0.35);
+        }
         .cover-flight {
             pointer-events: none;
             transform-origin: 0 0;
@@ -854,7 +863,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20c (knoppen indrukken)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20d (uitklappende kaart)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -1140,8 +1149,8 @@
     <!-- ===================================================================== -->
     <!-- MODAL 2: ALBUM DETAILS, METADATA & TRACKLIST MET AUDIO PREVIEW        -->
     <!-- ===================================================================== -->
-    <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-paper border-2 border-walnut/30 rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+    <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-vinyl/65 flex items-center justify-center p-4">
+        <div class="detail-panel relative bg-paper border-2 border-walnut/30 rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
             <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-cardboard border-b border-walnut/20 flex items-center justify-between gap-2">
                 <span class="font-mono text-xs uppercase tracking-wider text-walnut font-bold truncate">Platenhoes &amp; Tracklist</span>
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -5056,8 +5065,6 @@
         // Een kopie van de hoes vliegt met transform (GPU) van de ene plek naar de andere,
         // het venster vaagt in of uit. Uit bij 'minder beweging' en in oude browsers.
         // =====================================================================
-        const COVER_OPEN_MS = 300;
-        const COVER_CLOSE_MS = 250;
         const COVER_EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
         let coverAnimation = null; // { finish: () => void } zolang er een animatie loopt
 
@@ -5123,6 +5130,47 @@
             if (coverAnimation) coverAnimation.finish();
         }
 
+        // ===== Uitklappende kaart =====
+        // Openen: de kaart groeit vanaf zijn plek tot het detailvenster, de hoes vliegt mee naar boven
+        // en de details verschijnen in de tweede helft. Sluiten: precies andersom. Alleen transform en opacity.
+        const EXPAND_OPEN_MS = 440;
+        const EXPAND_CLOSE_MS = 380;
+        const EXPAND_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+        function findCard(recordId) {
+            for (const card of document.querySelectorAll('[data-action="open-detail"]')) {
+                if (card.dataset.id === recordId) return card;
+            }
+            return null;
+        }
+        function detailPanel(modal) {
+            return modal.querySelector(':scope > .detail-panel');
+        }
+        function rectTransform(from, to) {
+            return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+        }
+        // Achtergrond en leeg vlak komen vóór het venster in de modal, zodat het venster er bovenop ligt.
+        function makeExpandLayers(modal, panel, atRect) {
+            const backdrop = document.createElement('div');
+            backdrop.className = 'detail-backdrop';
+            backdrop.setAttribute('aria-hidden', 'true');
+            modal.insertBefore(backdrop, panel);
+            let shell = null;
+            if (atRect) {
+                shell = document.createElement('div');
+                shell.className = 'detail-shell';
+                shell.setAttribute('aria-hidden', 'true');
+                shell.style.left = atRect.left + 'px';
+                shell.style.top = atRect.top + 'px';
+                shell.style.width = atRect.width + 'px';
+                shell.style.height = atRect.height + 'px';
+                shell.style.borderRadius = getComputedStyle(panel).borderRadius;
+                modal.insertBefore(shell, panel);
+            }
+            modal.classList.add('expanding');
+            return { backdrop, shell };
+        }
+
         function openDetailAnimated(recordId, cardEl) {
             finishCoverAnimation();
             const modal = document.getElementById('detail-modal');
@@ -5131,34 +5179,65 @@
                 openDetailModal(recordId);
                 return;
             }
+            const card = cardEl && isElementVisible(cardEl) ? cardEl : null;
+            const cardRect = card ? card.getBoundingClientRect() : null;
             const from = getCardCover(cardEl);
-            const fromRect = isElementVisible(from) ? from.getBoundingClientRect() : null;
+            const fromRect = card && isElementVisible(from) ? from.getBoundingClientRect() : null;
 
             openDetailModal(recordId);
             if (modal.classList.contains('hidden')) return;
             const body = document.getElementById('detail-modal-body');
             if (body) body.scrollTop = 0;
+            const panel = detailPanel(modal);
+            const panelRect = panel.getBoundingClientRect();
+            const { backdrop, shell } = makeExpandLayers(modal, panel, cardRect ? panelRect : null);
 
-            const fade = modal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVER_OPEN_MS * 0.8, easing: 'ease-out' });
-            const to = getDetailCover();
+            const anims = [];
+            anims.push(backdrop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: EXPAND_OPEN_MS * 0.8, easing: 'ease-out', fill: 'forwards' }));
             let flight = null;
-            if (fromRect && to) {
-                const toRect = to.getBoundingClientRect();
-                flight = flyCover(to, toRect, fromRect, toRect, COVER_OPEN_MS);
-                modal.classList.add('cover-flying');
+            if (shell) {
+                // De kaart zelf maakt plaats voor het groeiende vlak
+                card.style.visibility = 'hidden';
+                anims.push(shell.animate(
+                    [{ transform: rectTransform(cardRect, panelRect) }, { transform: 'none' }],
+                    { duration: EXPAND_OPEN_MS, easing: EXPAND_EASING, fill: 'forwards' }
+                ));
+                anims.push(panel.animate(
+                    [
+                        { opacity: 0, transform: 'translateY(10px)' },
+                        { opacity: 0, transform: 'translateY(10px)', offset: 0.45 },
+                        { opacity: 1, transform: 'none' }
+                    ],
+                    { duration: EXPAND_OPEN_MS + 60, easing: 'ease-out', fill: 'forwards' }
+                ));
+                const to = getDetailCover();
+                if (fromRect && to) {
+                    const toRect = to.getBoundingClientRect();
+                    flight = flyCover(to, toRect, fromRect, toRect, EXPAND_OPEN_MS);
+                    modal.classList.add('cover-flying');
+                }
+            } else {
+                // Kaart niet in beeld (bijv. geopend vanuit een melding): venster komt rustig tevoorschijn
+                anims.push(panel.animate(
+                    [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }],
+                    { duration: EXPAND_OPEN_MS * 0.8, easing: EXPAND_EASING, fill: 'forwards' }
+                ));
             }
 
             let done = false;
             const finish = () => {
                 if (done) return;
                 done = true;
-                fade.cancel();
+                anims.forEach(a => a.cancel());
                 if (flight) { flight.anim.cancel(); flight.clone.remove(); }
-                modal.classList.remove('cover-flying');
+                backdrop.remove();
+                if (shell) shell.remove();
+                if (card) card.style.visibility = '';
+                modal.classList.remove('cover-flying', 'expanding');
                 if (coverAnimation && coverAnimation.finish === finish) coverAnimation = null;
             };
             coverAnimation = { finish };
-            (flight ? flight.anim.finished : fade.finished).then(finish, finish);
+            Promise.all(anims.map(a => a.finished)).then(finish, finish);
         }
 
         function closeDetailAnimated(closeNow) {
@@ -5171,18 +5250,43 @@
                 closeNow();
                 return;
             }
+            const panel = detailPanel(modal);
+            const card = findCard(state.activeDetailRecordId);
+            const cardVisible = isElementVisible(card);
             const from = getDetailCover();
-            const to = findCardCover(state.activeDetailRecordId);
-            const morph = isElementVisible(from, document.getElementById('detail-modal-body')) && isElementVisible(to);
+            const to = cardVisible ? getCardCover(card) : null;
+            const morph = to && isElementVisible(from, document.getElementById('detail-modal-body')) && isElementVisible(to);
 
             modal.style.pointerEvents = 'none';
-            const fade = modal.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COVER_CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
+            const panelRect = panel.getBoundingClientRect();
+            const { backdrop, shell } = makeExpandLayers(modal, panel, cardVisible ? panelRect : null);
+            const anims = [];
+            anims.push(backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: EXPAND_CLOSE_MS, easing: 'ease-in', fill: 'forwards' }));
             let flight = null;
-            if (morph) {
-                const fromRect = from.getBoundingClientRect();
-                flight = flyCover(from, fromRect, fromRect, to.getBoundingClientRect(), COVER_CLOSE_MS);
-                modal.classList.add('cover-flying');
-                to.style.visibility = 'hidden';
+            if (shell) {
+                const cardRect = card.getBoundingClientRect();
+                anims.push(panel.animate(
+                    [{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }],
+                    { duration: EXPAND_CLOSE_MS, easing: 'ease-out', fill: 'forwards' }
+                ));
+                // Het vlak krimpt terug naar de kaart en lost op het laatst op in de echte kaart eronder
+                anims.push(shell.animate(
+                    [
+                        { transform: 'none', opacity: 1 },
+                        { transform: rectTransform(cardRect, panelRect), opacity: 1, offset: 0.8 },
+                        { transform: rectTransform(cardRect, panelRect), opacity: 0 }
+                    ],
+                    { duration: EXPAND_CLOSE_MS, easing: EXPAND_EASING, fill: 'forwards' }
+                ));
+                if (morph) {
+                    flight = flyCover(from, from.getBoundingClientRect(), from.getBoundingClientRect(), to.getBoundingClientRect(), EXPAND_CLOSE_MS * 0.8);
+                    modal.classList.add('cover-flying');
+                }
+            } else {
+                anims.push(panel.animate(
+                    [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }],
+                    { duration: EXPAND_CLOSE_MS * 0.7, easing: 'ease-in', fill: 'forwards' }
+                ));
             }
 
             let done = false;
@@ -5190,15 +5294,16 @@
                 if (done) return;
                 done = true;
                 closeNow();
-                fade.cancel();
-                modal.style.pointerEvents = '';
-                modal.classList.remove('cover-flying');
+                anims.forEach(a => a.cancel());
                 if (flight) { flight.anim.cancel(); flight.clone.remove(); }
-                if (to) to.style.visibility = '';
+                backdrop.remove();
+                if (shell) shell.remove();
+                modal.style.pointerEvents = '';
+                modal.classList.remove('cover-flying', 'expanding');
                 if (coverAnimation && coverAnimation.finish === finish) coverAnimation = null;
             };
             coverAnimation = { finish };
-            fade.finished.then(finish, finish);
+            Promise.all(anims.map(a => a.finished)).then(finish, finish);
         }
 
         function openDetailModal(recordId) {
