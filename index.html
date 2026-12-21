@@ -22,7 +22,7 @@
             var MODI = ['auto', 'licht', 'donker'];
             var ADRESBALK = {
                 platenbak: { licht: '#F7F2E7', donker: '#1C1815' },
-                bon: { licht: '#FBFAF6' },
+                bon: { licht: '#E3CCA4' },
                 jazz: { licht: '#0C3536', donker: '#0C3536' },
                 wutang: { licht: '#0B0B0B', donker: '#0B0B0B' }
             };
@@ -33,7 +33,7 @@
             // Oude thema's die niet meer bestaan vallen terug op Platenbak (Hoesarchief is vervangen door Jazzclub, Binnenhoes door Wu Tang).
             // Letters per thema: alleen laden als dat thema gekozen wordt.
             var LETTERS = {
-                bon: 'https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap',
+                bon: 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap',
                 jazz: 'https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Work+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap',
                 wutang: 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Archivo:wght@400;500;600;700;800&display=swap'
             };
@@ -317,29 +317,39 @@
 
         /* ===== Thema's (alleen licht; donker komt misschien later) =====
            Contrast nagerekend: tekst minimaal 4,5:1 op papier en karton, ook witte tekst op de actieknop. */
+        /* Koffiebar (sleutel blijft "bon", zodat wie Platenzaak-bon had gekozen vanzelf Koffiebar krijgt).
+           Toasted Oat #E3CCA4 als ondergrond, Fire Velvet #1B4433 voor tekst, Pitaya Pop #FF2E8C als accent.
+           Contrast nagerekend (WCAG, minimaal 4,5:1): groen op oat 7,0:1 (op kaart 8,1:1), bijtekst 5,5:1.
+           Roze haalt als tekst op oat maar 2,2:1: daarom donkergroene tekst op roze knoppen (4,7:1)
+           en roze tekst/Gezocht in een diepere pitaya #A3004F (5,0:1 op oat, oat erop 5,0:1). */
         [data-thema="bon"] {
-            --c-paper: 251 250 246;        /* #FBFAF6 bonpapier */
-            --c-cardboard: 239 237 230;    /* #EFEDE6 */
-            --c-walnut: 61 61 61;          /* #3D3D3D */
-            --c-ink: 17 17 17;             /* #111111 */
-            --c-burnt: 181 9 0;            /* #B50900 kassarood, wit erop 6,7:1 */
-            --c-burnt-hover: 147 7 0;
-            --c-wanted: 181 9 0;
-            --c-mustard: 255 212 0;        /* #FFD400 prijsgeel */
-            --c-mustard-hover: 242 198 0;
-            --c-onmustard: 17 17 17;
-            --c-olive: 9 95 66;            /* #095F42 */
-            --c-vinyl: 17 17 17;
-            --dot: rgba(17, 17, 17, 0.05);
-            --shadow-rgb: 17, 17, 17;
-            --scroll-track: #EFEDE6; --scroll-thumb: #BDBDBD; --scroll-thumb-hover: #3D3D3D;
-            --stamp-bought-border: #095F42; --stamp-bought-text: #095F42; --stamp-bought-bg: rgba(251, 250, 246, 0.96);
-            --stamp-wanted-border: #B50900; --stamp-wanted-text: #B50900; --stamp-wanted-bg: rgba(251, 250, 246, 0.96);
-            --stamp-borrowed-border: #111111; --stamp-borrowed-text: #111111; --stamp-borrowed-bg: rgba(255, 212, 0, 0.96);
-            --font-sans: "Archivo Narrow", "Arial Narrow", sans-serif;
-            --font-serif: "Archivo Narrow", "Arial Narrow", sans-serif;
-            --font-mono: "Courier Prime", "Courier New", monospace;
+            --c-paper: 227 204 164;        /* #E3CCA4 Toasted Oat */
+            --c-cardboard: 237 220 189;    /* #EDDCBD melkschuim, kaarten iets lichter */
+            --c-walnut: 33 72 58;          /* #21483A */
+            --c-ink: 27 68 51;             /* #1B4433 Fire Velvet */
+            --c-burnt: 255 46 140;         /* #FF2E8C Pitaya Pop, donkergroen erop 4,7:1 */
+            --c-burnt-hover: 255 92 165;   /* #FF5CA5 */
+            --c-wanted: 163 0 79;          /* #A3004F diepe pitaya */
+            --c-mustard: 201 138 75;       /* #C98A4B karamel (Geleend, sterren) */
+            --c-mustard-hover: 211 154 96;
+            --c-onmustard: 13 36 26;       /* #0D241A op karamel 5,6:1 */
+            --c-olive: 27 68 51;           /* Gekocht: Fire Velvet */
+            --c-vinyl: 13 36 26;
+            --dot: rgba(27, 68, 51, 0.06);
+            --shadow-rgb: 27, 68, 51;
+            --scroll-track: #EDDCBD; --scroll-thumb: #B89C72; --scroll-thumb-hover: #1B4433;
+            --stamp-bought-border: #1B4433; --stamp-bought-text: #1B4433; --stamp-bought-bg: rgba(237, 220, 189, 0.96);
+            --stamp-wanted-border: #A3004F; --stamp-wanted-text: #A3004F; --stamp-wanted-bg: rgba(237, 220, 189, 0.96);
+            --stamp-borrowed-border: #0D241A; --stamp-borrowed-text: #0D241A; --stamp-borrowed-bg: rgba(255, 46, 140, 0.96);
+            --font-sans: "DM Sans", system-ui, sans-serif;
+            --font-serif: "Fraunces", Georgia, serif;
+            --font-mono: "DM Mono", ui-monospace, monospace;
         }
+        /* Tekst op de roze knoppen donkergroen in plaats van oat; roze als tekstkleur in diepere pitaya. */
+        [data-thema="bon"] :is(.bg-burnt, .hover\:bg-burnt:hover, .bg-burnt-hover).text-paper { color: #0D241A; }
+        [data-thema="bon"] .text-burnt { color: #A3004F; }
+        [data-thema="bon"] .menu-switch:focus-visible { outline-color: #1B4433; }
+        [data-thema="bon"] .font-serif { font-weight: 600; }
         /* Jazzclub: diep teal met crème tekst en oranje als opvallende kleur. Altijd donker.
            Contrast nagerekend (WCAG, minimaal 4,5:1): crème op teal 11,3:1 (op kaart 9,1:1), bijtekst 8,9:1 (7,1:1),
            oranje op teal 5,9:1 (op kaart 4,8:1), teal op de oranje knop 5,9:1, mosterd 7,8:1, mintgroen 7,8:1. */
@@ -982,7 +992,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-20p (toevoegknop, resultaten tijdens typen, tik op tab = naar boven, krimpende tabbalk)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21a (thema Koffiebar vervangt Platenzaak-bon)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -1153,12 +1163,12 @@
                         <div class="rounded-2xl bg-cardboard/70 border border-walnut/15 p-3 space-y-3">
                             <div role="radiogroup" aria-labelledby="thema-title" class="grid grid-cols-4 gap-1">
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="platenbak" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#F7F2E7 0 50%, #D95D39 50% 75%, #3A2E28 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenbak</span></button>
-                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="bon" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#FBFAF6 0 50%, #B50900 50% 75%, #FFD400 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Platenzaak-bon</span></button>
+                                <button type="button" role="radio" aria-checked="false" data-weergave-thema="bon" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#E3CCA4 0 50%, #1B4433 50% 75%, #FF2E8C 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Koffiebar</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="jazz" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#0C3536 0 50%, #FF9142 50% 75%, #F5ECD7 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Jazzclub</span></button>
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="wutang" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#0B0B0B 0 50%, #FFD100 50% 75%, #B5B5B5 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Wu Tang</span></button>
                             </div>
                             <p class="text-xs text-walnut/85 px-1">Een thema verandert de kleuren en letters. Hoezen blijven altijd op volle kleur.</p>
-                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Platenzaak-bon heeft (nog) geen donkere modus en blijft licht. Jazzclub en Wu Tang zijn zelf donker en blijven altijd donker.</span></p>
+                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Koffiebar heeft (nog) geen donkere modus en blijft licht. Jazzclub en Wu Tang zijn zelf donker en blijven altijd donker.</span></p>
                         </div>
                     </div>
                     <p class="text-xs text-walnut/85 px-1.5" id="weergave-opslag"></p>
@@ -2418,7 +2428,7 @@
             main: 'Menu', account: 'Account', delen: 'Delen en privacy', volgen: 'Bakken die ik volg',
             backup: 'Back-up', weergave: 'Weergave', review: 'Review of tip', inbox: 'Ingestuurde reviews', login: 'Inloggen'
         };
-        const THEMA_NAMEN = { platenbak: 'Platenbak', bon: 'Platenzaak-bon', jazz: 'Jazzclub', wutang: 'Wu Tang' };
+        const THEMA_NAMEN = { platenbak: 'Platenbak', bon: 'Koffiebar', jazz: 'Jazzclub', wutang: 'Wu Tang' };
         const MODUS_NAMEN = { auto: 'Automatisch', licht: 'Licht', donker: 'Donker' };
         let menuPagina = 'main';
 
