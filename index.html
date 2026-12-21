@@ -747,7 +747,7 @@
             #api-search-form { display: none !important; }
             #open-manual-btn { display: none !important; }
             /* 2026-12-21g: toevoegen is op de telefoon een volledige zoekpagina (zoals Apple Music), geen blad meer */
-            #search-modal { align-items: stretch; padding: 0; background-color: rgb(var(--c-paper)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+            #search-modal { align-items: flex-start; padding: 0; background-color: rgb(var(--c-paper)); backdrop-filter: none; -webkit-backdrop-filter: none; }
             #search-modal > div {
                 max-width: none; max-height: none; height: 100%; border-radius: 0; border-width: 0; box-shadow: none;
                 animation: zoekIn .18s ease-out;
@@ -996,7 +996,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21g (toevoegen als zoekpagina)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21h (zoekpagina zonder randje)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2446,6 +2446,7 @@
 
         // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
         const RELEASES = [
+            { versie: '2026-12-21h', regels: ['Zoekpagina: je bak schemert niet meer door onder het toetsenbord'] },
             { versie: '2026-12-21g', regels: ['Plaat toevoegen op de telefoon is nu een eigen zoekpagina, met Annuleer', 'Scrol door de resultaten en het toetsenbord gaat weg'] },
             { versie: '2026-12-21f', regels: ['Plaat toevoegen op de telefoon: het scherm springt niet meer weg tijdens het typen'] },
             { versie: '2026-12-21e', regels: ['Platenbak Wrapped: jouw 2026 in cijfers, tot en met 30 december', 'De app onthoudt voortaan wanneer je een plaat op gekocht of geleend zet'] },
@@ -7109,10 +7110,14 @@
                 function zetKlasse(aan) { if (modal.classList.contains('toetsenbord-open') !== aan) modal.classList.toggle('toetsenbord-open', aan); }
                 function pas() {
                     var open = !modal.classList.contains('hidden') && telefoon.matches;
-                    if (!open || !vv) { modal.style.top = ''; modal.style.height = ''; modal.style.bottom = ''; zetKlasse(false); return; }
+                    var paneel = modal.firstElementChild;
+                    if (!open || !vv) { modal.style.top = ''; modal.style.height = ''; modal.style.bottom = ''; if (paneel) paneel.style.height = ''; zetKlasse(false); return; }
+                    // De pagina zelf is zo hoog als het zichtbare deel; de effen achtergrond loopt door tot achter het
+                    // (doorzichtige) toetsenbord, zodat je bak daar niet doorheen schemert (2026-12-21h).
                     modal.style.top = vv.offsetTop + 'px';
-                    modal.style.height = vv.height + 'px';
+                    modal.style.height = (window.innerHeight + 400) + 'px';
                     modal.style.bottom = 'auto';
+                    if (paneel) paneel.style.height = vv.height + 'px';
                     zetKlasse(window.innerHeight - vv.height > 80);
                 }
                 if (vv) { vv.addEventListener('resize', pas); vv.addEventListener('scroll', pas); }
