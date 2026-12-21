@@ -992,7 +992,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21c (wat is er nieuw in het menu)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21d (nieuwe versie meteen zichtbaar)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2437,6 +2437,7 @@
 
         // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
         const RELEASES = [
+            { versie: '2026-12-21d', regels: ['Een nieuwe versie is meteen zichtbaar als je de app opent of terugkomt'] },
             { versie: '2026-12-21c', regels: ['Nieuw in het menu: Wat is er nieuw, met de laatste updates'] },
             { versie: '2026-12-21b', regels: ['Thema Wu Tang heeft zachtere kleuren'] },
             { versie: '2026-12-21a', regels: ['Nieuw thema Koffiebar, in plaats van Platenzaak-bon'] },
@@ -7084,18 +7085,52 @@
             });
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
                 var nieuweVersieGemeld = false;
-                navigator.serviceWorker.addEventListener('message', function (e) {
-                    if (!e.data || e.data.type !== 'nieuwe-versie' || nieuweVersieGemeld) return;
+                var geopendOm = Date.now();
+                // Bezig = er staat een venster open of je typt ergens: dan niet zomaar verversen, maar een melding.
+                var bezig = function () {
+                    var el = document.activeElement;
+                    return !!document.querySelector('.fixed.inset-0:not(.hidden)') || !!(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+                };
+                var nieuweVersie = function () {
+                    if (nieuweVersieGemeld) return;
                     nieuweVersieGemeld = true;
+                    var vorige = Number(sessionStorage.getItem('platenbak-ververst') || 0);
+                    if ((!bezig() || Date.now() - geopendOm < 8000) && Date.now() - vorige > 60000) {
+                        sessionStorage.setItem('platenbak-ververst', String(Date.now()));
+                        location.reload();
+                        return;
+                    }
                     showToast('Er is een nieuwe versie van De Platenbak.', 'info', {
                         actionLabel: 'Verversen',
                         undoCallback: function () { location.reload(); }
                     });
+                };
+                navigator.serviceWorker.addEventListener('message', function (e) {
+                    if (e.data && e.data.type === 'nieuwe-versie') nieuweVersie();
                 });
+                // Bij openen en bij terugkomen naar de app: kijk op internet of er een nieuwere versie is (hooguit eens per 30 s).
+                var hierVersie = (document.getElementById('app-version') || {}).textContent || '';
+                var laatsteCheck = 0;
+                var kijkNaarNieuweVersie = function () {
+                    if (!navigator.onLine || Date.now() - laatsteCheck < 30000) return;
+                    laatsteCheck = Date.now();
+                    navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) reg.update().catch(function () {}); });
+                    fetch('./?nc=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+                        var m = t.match(/id="app-version"[^>]*>versie ([0-9a-z-]+)/);
+                        var hier = hierVersie.match(/versie ([0-9a-z-]+)/);
+                        // Alleen bij een echt nieuwere versie (de versienamen lopen op), nooit bij een oude kopie.
+                        if (m && hier && m[1] > hier[1]) nieuweVersie();
+                    }).catch(function () {});
+                };
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible') kijkNaarNieuweVersie();
+                });
+                window.addEventListener('pageshow', function (e) { if (e.persisted) kijkNaarNieuweVersie(); });
                 window.addEventListener('load', function () {
-                    navigator.serviceWorker.register('sw.js').catch(function (err) {
+                    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (err) {
                         console.warn('Offline-werking niet gestart:', err);
                     });
+                    setTimeout(kijkNaarNieuweVersie, 1500);
                 });
             }
 

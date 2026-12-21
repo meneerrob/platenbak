@@ -4,7 +4,7 @@
    - Letters, Tailwind en Firebase worden bewaard zodat de app ook zonder internet opent.
    - Hoezen worden bewaard zodra je ze een keer gezien hebt (maximaal 600).
    - Je platen zelf bewaart Firebase op het apparaat; zoeken (iTunes, MusicBrainz) en Firestore gaan hier niet langs. */
-const VERSIE = 'platenbak-1';
+const VERSIE = 'platenbak-1'; // sw 2026-12-21d: app eerst van internet
 const APP = VERSIE + '-app';
 const HOEZEN = 'platenbak-hoezen';
 const MAX_HOEZEN = 600;
@@ -37,25 +37,33 @@ async function meldNieuweVersie() {
     ramen.forEach((r) => r.postMessage({ type: 'nieuwe-versie' }));
 }
 
-async function haalApp(request) {
+// De app zelf: eerst van internet (zodat een nieuwe versie meteen zichtbaar is), met een ?nc=-adres
+// zodat ook GitHub en Safari geen oude kopie geven. Geen internet of trager dan 4 seconden: de bewaarde versie.
+// Komt de nieuwe versie daarna alsnog binnen, dan krijgt de app een seintje.
+async function haalApp() {
     const cache = await caches.open(APP);
     const bewaard = await cache.match(appSleutel());
-    const vers = fetch(request, { cache: 'no-cache' }).then(async (antwoord) => {
+    const adres = self.registration.scope + '?nc=' + Date.now();
+    let geleverd = false;
+    const vers = fetch(adres, { cache: 'no-store' }).then(async (antwoord) => {
         if (antwoord && antwoord.ok && antwoord.type === 'basic') {
             const nieuweTekst = await antwoord.clone().text();
             const oudeTekst = bewaard ? await bewaard.clone().text() : null;
             if (oudeTekst !== nieuweTekst) {
                 await cache.put(appSleutel(), antwoord.clone());
-                if (oudeTekst !== null) meldNieuweVersie();
+                if (oudeTekst !== null && geleverd) meldNieuweVersie();
             }
+            return antwoord;
         }
-        return antwoord;
+        throw new Error('geen goed antwoord');
     });
-    if (bewaard) {
-        vers.catch(() => null);
-        return bewaard;
-    }
-    return vers;
+    if (!bewaard) return vers;
+    const wacht = new Promise((klaar) => setTimeout(() => klaar(null), 4000));
+    const eerst = await Promise.race([vers.catch(() => null), wacht]);
+    if (eerst) return eerst;
+    geleverd = true;
+    vers.catch(() => null);
+    return bewaard;
 }
 
 async function bewaarEnGeef(cacheNaam, request, snelUitOpslag) {
@@ -94,7 +102,7 @@ self.addEventListener('fetch', (event) => {
     const eigenSite = url.origin === self.location.origin;
 
     if (request.mode === 'navigate' && eigenSite) {
-        event.respondWith(haalApp(request).catch(() => caches.match(appSleutel())));
+        event.respondWith(haalApp().catch(() => caches.match(appSleutel())));
         return;
     }
     if (eigenSite) {
