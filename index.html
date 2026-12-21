@@ -992,7 +992,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21e (Platenbak Wrapped 2026)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21f (toevoegscherm springt niet meer weg)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2439,6 +2439,7 @@
 
         // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
         const RELEASES = [
+            { versie: '2026-12-21f', regels: ['Plaat toevoegen op de telefoon: het scherm springt niet meer weg tijdens het typen'] },
             { versie: '2026-12-21e', regels: ['Platenbak Wrapped: jouw 2026 in cijfers, tot en met 30 december', 'De app onthoudt voortaan wanneer je een plaat op gekocht of geleend zet'] },
             { versie: '2026-12-21d', regels: ['Een nieuwe versie is meteen zichtbaar als je de app opent of terugkomt'] },
             { versie: '2026-12-21c', regels: ['Nieuw in het menu: Wat is er nieuw, met de laatste updates'] },
@@ -7027,10 +7028,13 @@
                     trek.afstand = Math.max(0, dy);
                     if (trek.afstand > 6) toonPlaat(trek.afstand);
                 }, { passive: true });
+                document.addEventListener('touchcancel', function () { trek = null; verbergPlaat(); });
                 document.addEventListener('touchend', function () {
                     var t = trek; trek = null;
                     if (!t) return;
-                    if (t.afstand < VERS_DREMPEL) { verbergPlaat(); return; }
+                    // Niet verversen als er intussen een venster openging of je aan het typen bent (2026-12-21f)
+                    var el = document.activeElement;
+                    if (t.afstand < VERS_DREMPEL || erIsEenVensterOpen() || (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) { verbergPlaat(); return; }
                     bezigMetVerversen = true;
                     var p = maakPlaat();
                     p.classList.add('terug', 'draait');
@@ -7083,6 +7087,28 @@
                     showToast('Verversen lukte niet. Probeer het zo nog eens.', 'error');
                 }
             }
+
+            /* ---------- 3b. Toevoegscherm past zich aan het toetsenbord aan (iPhone, 2026-12-21f) ----------
+               Met het toetsenbord open schoof de iPhone het blad omhoog, waardoor zoekveld en resultaten uit beeld raakten.
+               Nu krijgt het scherm precies de hoogte van het zichtbare deel boven het toetsenbord, en staat het daar vast. */
+            (function () {
+                var vv = window.visualViewport;
+                var modal = document.getElementById('search-modal');
+                if (!vv || !modal) return;
+                var telefoon = window.matchMedia('(max-width: 639px)');
+                function pas() {
+                    var open = !modal.classList.contains('hidden') && telefoon.matches;
+                    var toetsenbord = open && (window.innerHeight - vv.height > 80);
+                    if (!toetsenbord) { modal.style.top = ''; modal.style.height = ''; modal.style.bottom = ''; return; }
+                    modal.style.top = vv.offsetTop + 'px';
+                    modal.style.height = vv.height + 'px';
+                    modal.style.bottom = 'auto';
+                }
+                vv.addEventListener('resize', pas);
+                vv.addEventListener('scroll', pas);
+                new MutationObserver(pas).observe(modal, { attributes: true, attributeFilter: ['class'] });
+                document.getElementById('add-search-input').addEventListener('focus', function () { setTimeout(pas, 50); setTimeout(pas, 350); });
+            })();
 
             /* ---------- 4. Werken zonder internet: service worker + meldingen ---------- */
             window.addEventListener('offline', function () {
