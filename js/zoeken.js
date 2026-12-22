@@ -676,6 +676,7 @@ async function previewSearchResult(resultIndex, vanuitId = null) {
                     </div>
                 </div>
             `;
+    maakHoesScherp(body.querySelector('.detail-cover img'));
 }
 
 function backToSearchResults() {

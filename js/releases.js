@@ -2,6 +2,7 @@
 
 // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
 const RELEASES = [
+    { versie: '2026-12-22f', regels: ['Grotere hoezen: in het raster en in de details, op telefoon en computer', 'De uitschuivende LP is weg'] },
     { versie: '2026-12-22e', regels: ['Nieuwe versies laden sneller: je telefoon haalt alleen op wat veranderd is'] },
     { versie: '2026-12-22d', regels: ['Nieuwe bak-weergave, naast raster en lijst: trek de hoezen naar je toe en blader door je bak'] },
     { versie: '2026-12-22c', regels: ['Tik in de details op de hoes: hij draait om en op de achterkant staat de tracklist'] },

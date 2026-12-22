@@ -19,14 +19,17 @@
 .detail-info { grid-area: info; min-width: 0; }
 .detail-head .detail-badges { justify-content: center; }
 @media (min-width: 640px) {
+    /* Hoes tot 30rem; op een smal of laag scherm kleiner, zodat de knoppen eronder in beeld blijven */
+    #detail-modal { --hoes: max(13.5rem, min(30rem, 45vw, 88vh - 19rem)); }
+    #detail-modal .detail-panel { max-width: calc(var(--hoes) + 38rem); }
     .detail-layout {
-        grid-template-columns: 13.5rem minmax(0, 1fr);
+        grid-template-columns: var(--hoes) minmax(0, 1fr);
         grid-template-rows: auto auto 1fr;
         grid-template-areas: "cover head" "cover info" "actions info";
         column-gap: 1.5rem;
         row-gap: 0.75rem;
     }
-    .detail-cover { width: 13.5rem; }
+    .detail-cover { width: var(--hoes); }
     .detail-head { text-align: left; }
     .detail-head .detail-badges { justify-content: flex-start; }
     .detail-actions { align-self: start; }
@@ -160,8 +163,8 @@
 .detail-cover { transition: width .5s cubic-bezier(.3, .7, .2, 1); }
 .detail-layout { transition: grid-template-columns .5s cubic-bezier(.3, .7, .2, 1); }
 @media (min-width: 640px) {
-    .detail-layout.hoes-groot { grid-template-columns: 20rem minmax(0, 1fr); }
-    .detail-layout.hoes-groot .detail-cover { width: 20rem; }
+    .detail-layout.hoes-groot { grid-template-columns: max(20rem, var(--hoes)) minmax(0, 1fr); }
+    .detail-layout.hoes-groot .detail-cover { width: max(20rem, var(--hoes)); }
 }
 @media (prefers-reduced-motion: reduce) {
     .detail-cover, .detail-layout { transition: none; }

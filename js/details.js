@@ -286,12 +286,22 @@ function openDetailModal(recordId) {
             `;
 
     modal.classList.remove('hidden');
+    maakHoesScherp(body.querySelector('.hoes-voor img'));
     if (tracksLoading) loadTracksForDetail(record);
     const lijst = body.querySelector('.hoes-lijst');
     if (lijst) lijst.scrollTop = lijstScroll;
     toonMeerVanArtiest(record);
     const meerRij = body.querySelector('.meer-rij');
     if (meerRij) meerRij.scrollLeft = meerScroll;
+}
+
+// De grote hoes in de details: haalt bij iTunes een scherpere versie op en wisselt pas als die binnen is.
+// Lukt dat niet, dan blijft de gewone hoes (600x600) staan.
+function maakHoesScherp(img) {
+    if (!img || !/mzstatic\.com\/.*\/600x600bb\./.test(img.src)) return;
+    const groot = new Image();
+    groot.onload = () => { img.src = groot.src; };
+    groot.src = img.src.replace('/600x600bb.', '/1200x1200bb.');
 }
 
 // Draait de hoes in de details om: hoes <-> tracklist.
