@@ -1,12 +1,8 @@
 /* De Platenbak: Kaarten, details, bak-weergave en de omdraaiende hoes. */
 
-/* Vierkante hoes: breedte minus de rand waar de plaat uitsteekt, hoogte gelijk aan breedte */
-.sleeve-square {
-    width: calc(100% - 1.75rem);
-    aspect-ratio: 1 / 1;
-}
-@media (min-width: 640px) {
-    .sleeve-square { width: calc(100% - 2.25rem); }
+/* Raster op de telefoon: hoezen zo groot mogelijk, met 8px rand en 8px ertussen (main heeft 14px rand) */
+@media (max-width: 639px) {
+    #vinyl-grid.platen-raster { margin-inline: -6px; column-gap: 8px; }
 }
 
 /* Detailvenster: op de telefoon hoes, titel, knoppen, info onder elkaar;

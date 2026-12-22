@@ -42,10 +42,6 @@
 :is([data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) :is(.text-walnut\/70, .text-walnut\/75, .text-walnut\/80, .text-walnut\/55, .text-walnut\/60, footer) {
     color: rgb(var(--c-walnut) / 0.92);
 }
-/* De plaat zelf is zwart: op een donkere ondergrond een dun randje zodat hij loskomt. */
-[data-kleur="donker"] .vinyl-disc {
-    box-shadow: 0 0 0 1px rgba(242, 235, 221, 0.10), 0 8px 20px rgba(0, 0, 0, 0.6);
-}
 /* Hoezen altijd op volle kleur: geen filter, geen dimmen in donkere modus. */
 [data-kleur="donker"] img { filter: none; }
 
@@ -110,36 +106,6 @@ body {
     color: rgb(var(--c-ink));
     background-image: radial-gradient(var(--dot) 1px, transparent 0);
     background-size: 20px 20px;
-}
-
-.vinyl-card-wrapper {
-    perspective: 1000px;
-}
-
-.vinyl-disc {
-    background:
-        radial-gradient(circle at center, #D95D39 0%, #D95D39 17%, #161412 18%, #26221F 26%, #141210 34%, #24201D 43%, #141210 52%, #221E1B 62%, #141210 72%);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-    transform: translateX(0%) rotate(0deg);
-}
-
-.vinyl-disc::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 10%;
-    height: 10%;
-    background: rgb(var(--c-paper));
-    border-radius: 9999px;
-    transform: translate(-50%, -50%);
-    box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
-}
-
-.vinyl-card:hover .vinyl-disc,
-.vinyl-card:active .vinyl-disc {
-    transform: translateX(10%) rotate(48deg);
 }
 
 .album-sleeve {

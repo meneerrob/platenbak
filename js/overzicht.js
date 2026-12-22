@@ -371,7 +371,7 @@ function render() {
         return;
     }
 
-    grid.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6';
+    grid.className = 'platen-raster grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6';
     grid.innerHTML = visibleRecords.map(record => {
         const safeId = escapeHtml(record.id);
         const safeArtist = escapeHtml(record.artist);
@@ -381,16 +381,12 @@ function render() {
 
         return `
                     <article data-action="open-detail" data-id="${safeId}" role="button" tabindex="0" aria-label="${safeArtist} - ${safeAlbum} (${statusBadge.label})" class="vinyl-card group flex flex-col min-w-0 max-w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-burnt rounded-xl">
-                        <!-- Platenhoes + uitschuivend vinyl -->
+                        <!-- Platenhoes -->
                         <div 
-                            class="vinyl-card-wrapper relative w-full max-w-full overflow-hidden rounded-xl mb-2.5 sm:mb-3 select-none"
+                            class="mb-2.5 sm:mb-3 select-none"
                             title="Klik voor tracklist & details"
                         >
-                            <!-- Vinylplaat op de achtergrond -->
-                            <div class="vinyl-disc absolute top-2 bottom-2 right-1.5 aspect-square rounded-full z-0"></div>
-
-                            <!-- Albumhoes -->
-                            <div class="album-sleeve sleeve-square relative rounded-xl overflow-hidden bg-vinyl z-10">
+                            <div class="album-sleeve relative aspect-square rounded-xl overflow-hidden bg-vinyl">
                                 <img 
                                     src="${safeArtwork}" 
                                     alt="${safeAlbum} - ${safeArtist}"
