@@ -151,9 +151,9 @@ function renderWeergaveControl() {
     const uitleg = document.getElementById('weergave-uitleg');
     if (uitleg) {
         uitleg.textContent = w.altijdDonker
-            ? `Het thema ${THEMA_NAMEN[w.thema] || ''} is zelf donker, dus de app blijft donker. Je keuze hierboven geldt weer zodra je Platenbak kiest.`
+            ? `Het thema ${THEMA_NAMEN[w.thema] || ''} is zelf donker, dus de app blijft donker. Je keuze hierboven geldt weer zodra je Platenbak of Koffiebar kiest.`
             : w.heeftDonker === false
-            ? `Het thema ${THEMA_NAMEN[w.thema] || ''} heeft (nog) geen donkere modus, dus de app blijft licht. Je keuze hierboven geldt weer zodra je Platenbak kiest.`
+            ? `Het thema ${THEMA_NAMEN[w.thema] || ''} heeft (nog) geen donkere modus, dus de app blijft licht. Je keuze hierboven geldt weer zodra je Platenbak of Koffiebar kiest.`
             : (WEERGAVE_UITLEG[w.modus] || '');
     }
     const opslag = document.getElementById('weergave-opslag');

@@ -68,7 +68,7 @@
 }
 
 
-/* ===== Thema's (alleen licht; donker komt misschien later) =====
+/* ===== Thema's (Koffiebar in licht en donker; Jazzclub en Wu Tang zijn altijd donker) =====
    Contrast nagerekend: tekst minimaal 4,5:1 op papier en karton, ook witte tekst op de actieknop. */
 /* Koffiebar (sleutel blijft "bon", zodat wie Platenzaak-bon had gekozen vanzelf Koffiebar krijgt).
    Toasted Oat #E3CCA4 als ondergrond, Fire Velvet #1B4433 voor tekst, Pitaya Pop #FF2E8C als accent.
@@ -103,6 +103,33 @@
 [data-thema="bon"] .text-burnt { color: #A3004F; }
 [data-thema="bon"] .menu-switch:focus-visible { outline-color: #1B4433; }
 [data-thema="bon"] .font-serif { font-weight: 600; }
+/* Koffiebar donker ("Dark Roast"): de koffiebar in de avond. Espresso als ondergrond, warme crème als tekst, roze blijft het accent.
+   Contrast nagerekend (WCAG, minimaal 4,5:1): crème op espresso 13,7:1 (op kaart 11,7:1), bijtekst 7,4:1 (6,4:1),
+   espresso op de roze knop 5,9:1, roze tekst (#FF7DB0) op kaart 6,1:1, saliegroen 7,1:1, karamel 6,4:1.
+   Fire Velvet #1B4433 is als tekst te donker (1,6:1): het zit in de stempel Gekocht, met crème erop (8,8:1). */
+[data-thema="bon"][data-kleur="donker"] {
+    --c-paper: 33 27 24;           /* #211B18 espresso */
+    --c-cardboard: 48 39 32;       /* #302720 kaarten iets lichter */
+    --c-walnut: 185 169 145;       /* #B9A991 gedempt beige */
+    --c-ink: 241 229 207;          /* #F1E5CF warme crème */
+    --c-burnt: 255 92 158;         /* #FF5C9E zachtere pitaya, espresso erop 5,9:1 */
+    --c-burnt-hover: 255 133 182;  /* #FF85B6 */
+    --c-wanted: 255 92 158;        /* Gezocht: roze */
+    --c-mustard: 217 160 102;      /* #D9A066 karamel (Geleend, sterren) */
+    --c-mustard-hover: 227 178 126;
+    --c-onmustard: 33 27 24;       /* espresso op karamel 7,4:1 */
+    --c-olive: 143 192 166;        /* #8FC0A6 Gekocht: Fire Velvet, lichter gemaakt tot salie */
+    --c-vinyl: 18 14 12;           /* plaat blijft (bijna) zwart */
+    --dot: rgba(241, 229, 207, 0.05);
+    --shadow-rgb: 0, 0, 0;
+    --scroll-track: #302720; --scroll-thumb: #5E4E40; --scroll-thumb-hover: #B9A991;
+    --stamp-bought-border: #8FC0A6; --stamp-bought-text: #F1E5CF; --stamp-bought-bg: rgba(27, 68, 51, 0.96);
+    --stamp-wanted-border: #FF5C9E; --stamp-wanted-text: #FF7DB0; --stamp-wanted-bg: rgba(33, 27, 24, 0.95);
+    --stamp-borrowed-border: #211B18; --stamp-borrowed-text: #211B18; --stamp-borrowed-bg: rgba(255, 92, 158, 0.96);
+}
+[data-thema="bon"][data-kleur="donker"] :is(.bg-burnt, .hover\:bg-burnt:hover, .bg-burnt-hover).text-paper { color: rgb(var(--c-paper)); }
+[data-thema="bon"][data-kleur="donker"] .text-burnt { color: #FF7DB0; }
+[data-thema="bon"][data-kleur="donker"] .menu-switch:focus-visible { outline-color: rgb(var(--c-ink)); }
 /* Jazzclub: diep teal met crème tekst en oranje als opvallende kleur. Altijd donker.
    Contrast nagerekend (WCAG, minimaal 4,5:1): crème op teal 11,3:1 (op kaart 9,1:1), bijtekst 8,9:1 (7,1:1),
    oranje op teal 5,9:1 (op kaart 4,8:1), teal op de oranje knop 5,9:1, mosterd 7,8:1, mintgroen 7,8:1. */

@@ -22,12 +22,12 @@
             var MODI = ['auto', 'licht', 'donker'];
             var ADRESBALK = {
                 platenbak: { licht: '#F7F2E7', donker: '#1C1815' },
-                bon: { licht: '#E3CCA4' },
+                bon: { licht: '#E3CCA4', donker: '#211B18' },
                 jazz: { licht: '#0C3536', donker: '#0C3536' },
                 wutang: { licht: '#1C1D21', donker: '#1C1D21' }
             };
             // Welke thema's een donkere versie hebben. De rest blijft licht, ook als Donker gekozen is.
-            var HEEFT_DONKER = { platenbak: true };
+            var HEEFT_DONKER = { platenbak: true, bon: true };
             // Thema's die zelf al donker zijn: altijd donker, de keuze Licht/Donker/Automatisch doet dan niets.
             var ALTIJD_DONKER = { jazz: true, wutang: true };
             // Oude thema's die niet meer bestaan vallen terug op Platenbak (Hoesarchief is vervangen door Jazzclub, Binnenhoes door Wu Tang).
@@ -129,7 +129,7 @@
     <script src="js/tailwind-config.js?v=9651bdd8ba"></script>
 
     <!-- Opmaak. De ?v= achter elk bestand zet scripts/versie.mjs; zie CLAUDE.md. -->
-    <link rel="stylesheet" href="css/themas.css?v=fcc41c2e15">
+    <link rel="stylesheet" href="css/themas.css?v=92ddcd65ff">
     <link rel="stylesheet" href="css/onderdelen.css?v=fdfede59b9">
     <link rel="stylesheet" href="css/platen.css?v=ab97da834a">
     <link rel="stylesheet" href="css/telefoon.css?v=fdff0f4a3a">
@@ -371,7 +371,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22f (grotere hoezen)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22g (Koffiebar donker)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -547,7 +547,7 @@
                                 <button type="button" role="radio" aria-checked="false" data-weergave-thema="wutang" class="thema-btn flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-xl cursor-pointer"><span class="thema-swatch w-14 h-14 rounded-full border border-walnut/20" style="background: conic-gradient(#1C1D21 0 50%, #FFD414 50% 75%, #C9CCD1 75% 100%)"></span><span class="text-xs font-semibold text-ink text-center leading-tight">Wu Tang</span></button>
                             </div>
                             <p class="text-xs text-walnut/85 px-1">Een thema verandert de kleuren en letters. Hoezen blijven altijd op volle kleur.</p>
-                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Koffiebar heeft (nog) geen donkere modus en blijft licht. Jazzclub en Wu Tang zijn zelf donker en blijven altijd donker.</span></p>
+                            <p class="text-xs text-ink px-1 flex gap-1.5"><svg class="w-4 h-4 shrink-0 text-walnut mt-px" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.4 14.5A8.5 8.5 0 019.5 3.6a8.5 8.5 0 1010.9 10.9z"/></svg><span>Platenbak en Koffiebar zijn er in licht en donker. Jazzclub en Wu Tang blijven altijd donker.</span></p>
                         </div>
                     </div>
                     <p class="text-xs text-walnut/85 px-1.5" id="weergave-opslag"></p>
@@ -901,8 +901,8 @@
     <!-- Gewone scripts die elkaars functies gebruiken: de volgorde is van belang. -->
     <script src="js/basis.js?v=003d897729"></script>
     <script src="js/account.js?v=940590d117"></script>
-    <script src="js/releases.js?v=f7626e04c0"></script>
-    <script src="js/menu.js?v=c88415191a"></script>
+    <script src="js/releases.js?v=79e2a4c078"></script>
+    <script src="js/menu.js?v=340b5d9464"></script>
     <script src="js/delen-en-volgen.js?v=99ddfe7e7c"></script>
     <script src="js/vergelijken.js?v=4e2774f9c1"></script>
     <script src="js/speler.js?v=7da26c9338"></script>
