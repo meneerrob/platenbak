@@ -1,0 +1,39 @@
+/* De Platenbak: WRAPPED 2026: dit bestand mag op 31-12-2026 weg (zie CLAUDE.md). */
+
+#wrapped26 { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .55); padding: 0; }
+#wrapped26 .w-kaart { position: relative; width: 100%; height: 100%; max-width: 430px; max-height: 860px; background: rgb(var(--c-paper)); color: rgb(var(--c-ink)); overflow: hidden; user-select: none; -webkit-user-select: none; }
+@media (min-width: 640px) { #wrapped26 .w-kaart { height: 92vh; border-radius: 28px; box-shadow: 0 24px 70px rgb(0 0 0 / .35); } }
+#wrapped26 .w-balk { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 14px; right: 14px; display: flex; gap: 4px; z-index: 3; }
+#wrapped26 .w-balk i { flex: 1; height: 3px; border-radius: 2px; background: rgb(var(--c-ink) / .18); }
+#wrapped26 .w-balk i.af { background: rgb(var(--c-ink)); }
+#wrapped26 .w-sluit { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 22px); right: 10px; z-index: 4; width: 44px; height: 44px; border-radius: 50%; color: rgb(var(--c-ink)); font-size: 28px; line-height: 1; cursor: pointer; }
+#wrapped26 .w-tik { position: absolute; inset: 70px 0 84px; display: grid; grid-template-columns: 1fr 2fr; z-index: 2; }
+#wrapped26 .w-dia { position: absolute; inset: 0; padding: calc(env(safe-area-inset-top, 0px) + 78px) 26px 96px; display: none; flex-direction: column; gap: 14px; overflow: hidden; }
+#wrapped26 .w-dia.aan { display: flex; animation: w26in .45s ease; }
+@keyframes w26in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+#wrapped26 h2 { font-family: var(--font-serif); font-weight: 700; font-size: clamp(28px, 8.5vw, 38px); line-height: 1.07; margin: 0; }
+#wrapped26 .w-k { font-family: var(--font-mono); font-weight: 700; font-size: 12px; color: rgb(var(--c-burnt)); }
+#wrapped26 .w-groot { font-family: var(--font-serif); font-weight: 700; font-size: clamp(64px, 22vw, 96px); line-height: .95; color: rgb(var(--c-burnt)); }
+#wrapped26 .w-stempel { display: inline-block; transform: rotate(-7deg); border: 2px solid currentColor; border-radius: 6px; padding: 1px 9px; font: 700 12px var(--font-mono); letter-spacing: .06em; }
+#wrapped26 .w-rij { display: grid; grid-template-columns: 3.2em 1fr; gap: 12px; align-items: center; background: rgb(var(--c-cardboard)); border-radius: 16px; padding: 12px 16px; }
+#wrapped26 .w-rij strong { font: 700 38px/1 var(--font-serif); text-align: center; }
+#wrapped26 .w-staaf { display: grid; grid-template-columns: 3.4em 1fr 2em; gap: 10px; align-items: center; font-size: 14px; }
+#wrapped26 .w-staaf span { height: 22px; border-radius: 6px; background: rgb(var(--c-mustard)); }
+#wrapped26 .w-staaf span.top { background: rgb(var(--c-burnt)); }
+#wrapped26 .w-hoes { width: 62%; aspect-ratio: 1; align-self: center; border-radius: 6px; object-fit: cover; box-shadow: 0 10px 30px rgb(0 0 0 / .25); background: rgb(var(--c-cardboard)); }
+#wrapped26 .w-maanden { display: flex; align-items: flex-end; gap: 5px; height: 150px; margin-top: 8px; }
+#wrapped26 .w-maanden div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font: 11px var(--font-mono); color: rgb(var(--c-walnut)); }
+#wrapped26 .w-maanden span { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: rgb(var(--c-mustard)); }
+#wrapped26 .w-maanden .top span { background: rgb(var(--c-burnt)); }
+#wrapped26 .w-plaat { width: min(230px, 62%); aspect-ratio: 1; border-radius: 50%; align-self: center; margin: 6px 0 8px; background: repeating-radial-gradient(circle, #1b1715 0 2px, #2b2522 2px 4px); display: grid; place-items: center; animation: w26draai 6s linear infinite; box-shadow: 0 12px 34px rgb(0 0 0 / .3); }
+#wrapped26 .w-plaat::after { content: ""; width: 36%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #1b1715 0 5%, rgb(var(--c-burnt)) 6%); }
+@keyframes w26draai { to { transform: rotate(360deg); } }
+#wrapped26 .w-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#wrapped26 .w-paar > div { background: rgb(var(--c-cardboard)); border-radius: 16px; padding: 14px; display: grid; gap: 4px; align-content: start; }
+#wrapped26 .w-paar b { font: 700 32px/1 var(--font-serif); color: rgb(var(--c-burnt)); }
+#wrapped26 .w-voet { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); display: flex; justify-content: space-between; padding: 0 18px; z-index: 3; }
+#wrapped26 .w-voet button { min-height: 44px; padding: 0 20px; border-radius: 22px; font-weight: 600; font-size: 15px; cursor: pointer; }
+#wrapped26 .w-terug { color: rgb(var(--c-walnut)); }
+#wrapped26 .w-verder { background: rgb(var(--c-burnt)); color: rgb(var(--c-paper)); }
+#wrapped26 button:focus-visible { outline: 3px solid rgb(var(--c-burnt)); outline-offset: 2px; }
+#wrapped26 .w-klein { color: rgb(var(--c-walnut)); font-size: 14px; }

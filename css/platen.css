@@ -1,0 +1,181 @@
+/* De Platenbak: Kaarten, details, bak-weergave en de omdraaiende hoes. */
+
+/* Vierkante hoes: breedte minus de rand waar de plaat uitsteekt, hoogte gelijk aan breedte */
+.sleeve-square {
+    width: calc(100% - 1.75rem);
+    aspect-ratio: 1 / 1;
+}
+@media (min-width: 640px) {
+    .sleeve-square { width: calc(100% - 2.25rem); }
+}
+
+/* Detailvenster: op de telefoon hoes, titel, knoppen, info onder elkaar;
+   vanaf 640px hoes + knoppen links en titel + info rechts. */
+.detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "cover" "head" "actions" "info";
+    gap: 1rem;
+}
+.detail-cover { grid-area: cover; width: 11rem; justify-self: center; }
+.detail-head { grid-area: head; text-align: center; min-width: 0; }
+.detail-actions { grid-area: actions; min-width: 0; }
+.detail-info { grid-area: info; min-width: 0; }
+.detail-head .detail-badges { justify-content: center; }
+@media (min-width: 640px) {
+    .detail-layout {
+        grid-template-columns: 13.5rem minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "cover head" "cover info" "actions info";
+        column-gap: 1.5rem;
+        row-gap: 0.75rem;
+    }
+    .detail-cover { width: 13.5rem; }
+    .detail-head { text-align: left; }
+    .detail-head .detail-badges { justify-content: flex-start; }
+    .detail-actions { align-self: start; }
+}
+
+.sleeve-wear {
+    background: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 35%, rgba(0,0,0,0.16) 100%);
+    pointer-events: none;
+}
+
+.purchased-stamp {
+    transform: rotate(-7deg);
+    border: 2px solid var(--stamp-bought-border);
+    color: var(--stamp-bought-text);
+    background-color: var(--stamp-bought-bg);
+    letter-spacing: 0.08em;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.14);
+}
+
+.wanted-stamp {
+    transform: rotate(-7deg);
+    border: 2px solid var(--stamp-wanted-border);
+    color: var(--stamp-wanted-text);
+    background-color: var(--stamp-wanted-bg);
+    letter-spacing: 0.08em;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+
+.borrowed-stamp {
+    transform: rotate(-7deg);
+    border: 2px solid var(--stamp-borrowed-border);
+    color: var(--stamp-borrowed-text);
+    background-color: var(--stamp-borrowed-bg);
+    letter-spacing: 0.08em;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+
+.explicit-badge {
+    border: 1.5px solid rgb(var(--c-ink));
+    background-color: rgb(var(--c-paper) / 0.94);
+    color: rgb(var(--c-ink));
+    line-height: 1;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+}
+
+@keyframes spinSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.animate-spin-slow {
+    animation: spinSlow 4s linear infinite;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: var(--scroll-track);
+}
+::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--scroll-thumb-hover);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Animatie hoes -> details: tijdens de vlucht verbergen we de echte hoes in het venster,
+   een losse kopie vliegt erheen. Alleen transform en opacity: soepel op de telefoon. */
+#detail-modal.cover-flying .detail-cover > div { visibility: hidden; }
+/* Uitklappende kaart: tijdens openen/sluiten neemt een losse achtergrond (.detail-backdrop) het donkere
+   scherm over en groeit een leeg vlak (.detail-shell) van de kaart naar het venster. */
+#detail-modal.expanding { background-color: transparent !important; }
+.detail-backdrop { position: fixed; inset: 0; background-color: rgb(var(--c-vinyl) / 0.65); pointer-events: none; will-change: opacity; }
+.detail-shell {
+    position: fixed; pointer-events: none; transform-origin: 0 0; will-change: transform, opacity;
+    background-color: rgb(var(--c-paper)); border: 2px solid rgb(var(--c-walnut) / 0.3);
+    box-shadow: 0 25px 50px -12px rgba(var(--shadow-rgb), 0.35);
+}
+/* Bak-weergave: door een kist met hoezen bladeren */
+:root { --hout: #A9794B; --hout-donker: #8C5F37; --hout-binnen: #5B3E26; }
+[data-kleur="donker"] { --hout: #6B4A2E; --hout-donker: #533822; --hout-binnen: #2E1F14; }
+[data-thema="wutang"] { --hout: #3A3C42; --hout-donker: #2C2E33; --hout-binnen: #101114; }
+.bak-kist {
+    --h: clamp(270px, calc(100vh - 400px), 600px);
+    --m: min(76vw, calc(var(--h) - 92px));
+    position: relative; z-index: 0; isolation: isolate; /* hoezen blijven onder vensters en tabbalk */
+    height: var(--h); overflow: hidden; cursor: grab;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+@supports (height: 100svh) { .bak-kist { --h: clamp(270px, calc(100svh - 400px), 600px); } }
+@media (max-width: 639px) {
+    /* Ruimte voor de titel, de schuif en de tabbalk onderin */
+    .bak-kist { --h: clamp(270px, calc(100vh - 480px), 600px); }
+    @supports (height: 100svh) { .bak-kist { --h: clamp(270px, calc(100svh - 480px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 600px); } }
+}
+.bak-kist:active { cursor: grabbing; }
+.bak-plaat {
+    position: absolute; left: 50%; bottom: 30px; width: var(--m); height: var(--m); margin-left: calc(var(--m) / -2);
+    transform-origin: 50% 100%; will-change: transform; border-radius: 6px; box-shadow: 0 -3px 12px rgba(0, 0, 0, .35);
+}
+.bak-plaat .album-sleeve { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; background: rgb(var(--c-vinyl)); }
+.bak-plaat .album-sleeve::after { content: ""; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.bak-plaat img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.bak-bodem { position: absolute; left: calc(50% - var(--m) / 2 - 14px); right: calc(50% - var(--m) / 2 - 14px); bottom: 0; height: calc(var(--m) * .46); background: var(--hout-binnen); }
+.bak-wand { position: absolute; bottom: 0; width: 20px; height: calc(var(--m) * .5); background: var(--hout-donker); }
+.bak-wand.links { left: calc(50% - var(--m) / 2 - 30px); border-radius: 6px 0 0 0; }
+.bak-wand.rechts { right: calc(50% - var(--m) / 2 - 30px); border-radius: 0 6px 0 0; }
+.bak-voorkant {
+    position: absolute; left: calc(50% - var(--m) / 2 - 30px); right: calc(50% - var(--m) / 2 - 30px); bottom: 0; height: 56px; z-index: 9999;
+    pointer-events: none; border-radius: 6px 6px 0 0; box-shadow: 0 -4px 10px rgba(0, 0, 0, .25);
+    background: linear-gradient(var(--hout) 0 26px, var(--hout-binnen) 26px 29px, var(--hout) 29px);
+}
+.bak-tip { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; white-space: nowrap; transition: opacity .3s; }
+.bak-schuif { accent-color: rgb(var(--c-burnt)); touch-action: none; }
+/* Omdraaiende hoes: voorkant = hoes, achterkant = tracklist. De hoes groeit mee, zodat de lijst leesbaar is.
+   Geen backface/preserve-3d (hapert in Safari met een scrollende lijst): halverwege de draai wisselen de kanten. */
+.hoes-draai { position: relative; aspect-ratio: 1 / 1; }
+.hoes-achter { display: none; }
+.detail-layout.hoes-om .hoes-achter { display: flex; }
+.detail-layout.hoes-om .hoes-voor { visibility: hidden; }
+.detail-cover { transition: width .5s cubic-bezier(.3, .7, .2, 1); }
+.detail-layout { transition: grid-template-columns .5s cubic-bezier(.3, .7, .2, 1); }
+.detail-layout.hoes-groot .detail-cover { width: min(100%, 24rem); }
+@media (min-width: 640px) {
+    .detail-layout.hoes-groot { grid-template-columns: 20rem minmax(0, 1fr); }
+    .detail-layout.hoes-groot .detail-cover { width: 20rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .detail-cover, .detail-layout { transition: none; }
+}
+/* Rij "Meer van deze artiest" onderaan de details */
+.meer-rij { scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.meer-rij::-webkit-scrollbar { display: none; }
+.cover-flight {
+    pointer-events: none;
+    transform-origin: 0 0;
+    will-change: transform;
+}

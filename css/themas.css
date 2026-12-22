@@ -1,0 +1,163 @@
+/* De Platenbak: Kleuren en letters per thema, licht en donker. */
+
+/* ===== Weergave: kleuren per thema en licht/donker =====
+   Waarden zijn "R G B" zodat Tailwind-opaciteit (bg-walnut/10) blijft werken.
+   Nieuw thema later: kopieer beide blokken met [data-thema="naam"] en pas de waarden aan. */
+:root,
+[data-thema="platenbak"] {
+    --c-paper: 247 242 231;        /* #F7F2E7 */
+    --c-cardboard: 239 230 213;    /* #EFE6D5 */
+    --c-walnut: 58 46 40;          /* #3A2E28 */
+    --c-ink: 35 29 26;             /* #231D1A */
+    --c-burnt: 217 93 57;          /* #D95D39 */
+    --c-burnt-hover: 194 77 43;    /* #C24D2B */
+    --c-wanted: 184 58 26;         /* #B83A1A */
+    --c-mustard: 227 168 87;       /* #E3A857 */
+    --c-mustard-hover: 217 154 69; /* #D99A45 */
+    --c-onmustard: 35 29 26;       /* tekst op mosterd */
+    --c-olive: 92 116 87;          /* #5C7457 */
+    --c-vinyl: 22 20 18;           /* #161412 */
+    --dot: rgba(58, 46, 40, 0.08);
+    --shadow-rgb: 35, 29, 26;
+    --scroll-track: #EFE6D5;
+    --scroll-thumb: #B8A99A;
+    --scroll-thumb-hover: #3A2E28;
+    --stamp-bought-border: #5C7457;
+    --stamp-bought-text: #465B42;
+    --stamp-bought-bg: rgba(247, 242, 231, 0.96);
+    --stamp-wanted-border: #B83A1A;
+    --stamp-wanted-text: #962B11;
+    --stamp-wanted-bg: rgba(255, 244, 236, 0.96);
+    --stamp-borrowed-border: #C87D28;
+    --stamp-borrowed-text: #9A5B13;
+    --stamp-borrowed-bg: rgba(247, 242, 231, 0.94);
+    --font-sans: "Plus Jakarta Sans", sans-serif;
+    --font-serif: "Fraunces", serif;
+    --font-mono: "Space Mono", monospace;
+}
+
+/* Donker: "de bak in een donkere platenzaak". Contrast nagerekend (WCAG, minimaal 4,5:1 voor tekst):
+   inkt op papier 14,9:1, walnoot 9,8:1, oranje 5,9:1 (met donkere tekst erop 5,9:1), olijf 7,3:1, mosterd 8,4:1. */
+[data-thema="platenbak"][data-kleur="donker"] {
+    --c-paper: 28 24 21;           /* #1C1815 */
+    --c-cardboard: 42 35 31;       /* #2A231F */
+    --c-walnut: 205 191 174;       /* #CDBFAE */
+    --c-ink: 242 235 221;          /* #F2EBDD */
+    --c-burnt: 232 115 79;         /* #E8734F */
+    --c-burnt-hover: 240 138 104;  /* #F08A68 */
+    --c-wanted: 232 115 79;        /* #E8734F */
+    --c-mustard: 227 168 87;       /* #E3A857 */
+    --c-mustard-hover: 237 185 112;/* #EDB970 */
+    --c-onmustard: 28 24 21;       /* donkere tekst op mosterd: 8,4:1 */
+    --c-olive: 143 176 136;        /* #8FB088 */
+    --c-vinyl: 22 20 18;           /* plaat blijft zwart */
+    --dot: rgba(205, 191, 174, 0.06);
+    --shadow-rgb: 0, 0, 0;
+    --scroll-track: #2A231F;
+    --scroll-thumb: #5A4D44;
+    --scroll-thumb-hover: #CDBFAE;
+    --stamp-bought-border: #8FB088;
+    --stamp-bought-text: #A9C6A2;
+    --stamp-bought-bg: rgba(28, 24, 21, 0.94);
+    --stamp-wanted-border: #E8734F;
+    --stamp-wanted-text: #F29373;
+    --stamp-wanted-bg: rgba(28, 24, 21, 0.94);
+    --stamp-borrowed-border: #E3A857;
+    --stamp-borrowed-text: #EDBE7C;
+    --stamp-borrowed-bg: rgba(28, 24, 21, 0.94);
+}
+
+
+/* ===== Thema's (alleen licht; donker komt misschien later) =====
+   Contrast nagerekend: tekst minimaal 4,5:1 op papier en karton, ook witte tekst op de actieknop. */
+/* Koffiebar (sleutel blijft "bon", zodat wie Platenzaak-bon had gekozen vanzelf Koffiebar krijgt).
+   Toasted Oat #E3CCA4 als ondergrond, Fire Velvet #1B4433 voor tekst, Pitaya Pop #FF2E8C als accent.
+   Contrast nagerekend (WCAG, minimaal 4,5:1): groen op oat 7,0:1 (op kaart 8,1:1), bijtekst 5,5:1.
+   Roze haalt als tekst op oat maar 2,2:1: daarom donkergroene tekst op roze knoppen (4,7:1)
+   en roze tekst/Gezocht in een diepere pitaya #A3004F (5,0:1 op oat, oat erop 5,0:1). */
+[data-thema="bon"] {
+    --c-paper: 227 204 164;        /* #E3CCA4 Toasted Oat */
+    --c-cardboard: 237 220 189;    /* #EDDCBD melkschuim, kaarten iets lichter */
+    --c-walnut: 33 72 58;          /* #21483A */
+    --c-ink: 27 68 51;             /* #1B4433 Fire Velvet */
+    --c-burnt: 255 46 140;         /* #FF2E8C Pitaya Pop, donkergroen erop 4,7:1 */
+    --c-burnt-hover: 255 92 165;   /* #FF5CA5 */
+    --c-wanted: 163 0 79;          /* #A3004F diepe pitaya */
+    --c-mustard: 201 138 75;       /* #C98A4B karamel (Geleend, sterren) */
+    --c-mustard-hover: 211 154 96;
+    --c-onmustard: 13 36 26;       /* #0D241A op karamel 5,6:1 */
+    --c-olive: 27 68 51;           /* Gekocht: Fire Velvet */
+    --c-vinyl: 13 36 26;
+    --dot: rgba(27, 68, 51, 0.06);
+    --shadow-rgb: 27, 68, 51;
+    --scroll-track: #EDDCBD; --scroll-thumb: #B89C72; --scroll-thumb-hover: #1B4433;
+    --stamp-bought-border: #1B4433; --stamp-bought-text: #1B4433; --stamp-bought-bg: rgba(237, 220, 189, 0.96);
+    --stamp-wanted-border: #A3004F; --stamp-wanted-text: #A3004F; --stamp-wanted-bg: rgba(237, 220, 189, 0.96);
+    --stamp-borrowed-border: #0D241A; --stamp-borrowed-text: #0D241A; --stamp-borrowed-bg: rgba(255, 46, 140, 0.96);
+    --font-sans: "DM Sans", system-ui, sans-serif;
+    --font-serif: "Fraunces", Georgia, serif;
+    --font-mono: "DM Mono", ui-monospace, monospace;
+}
+/* Tekst op de roze knoppen donkergroen in plaats van oat; roze als tekstkleur in diepere pitaya. */
+[data-thema="bon"] :is(.bg-burnt, .hover\:bg-burnt:hover, .bg-burnt-hover).text-paper { color: #0D241A; }
+[data-thema="bon"] .text-burnt { color: #A3004F; }
+[data-thema="bon"] .menu-switch:focus-visible { outline-color: #1B4433; }
+[data-thema="bon"] .font-serif { font-weight: 600; }
+/* Jazzclub: diep teal met crème tekst en oranje als opvallende kleur. Altijd donker.
+   Contrast nagerekend (WCAG, minimaal 4,5:1): crème op teal 11,3:1 (op kaart 9,1:1), bijtekst 8,9:1 (7,1:1),
+   oranje op teal 5,9:1 (op kaart 4,8:1), teal op de oranje knop 5,9:1, mosterd 7,8:1, mintgroen 7,8:1. */
+[data-thema="jazz"] {
+    --c-paper: 12 53 54;           /* #0C3536 diep teal */
+    --c-cardboard: 19 69 69;       /* #134545 iets lichter teal */
+    --c-walnut: 221 210 184;       /* #DDD2B8 gedempt crème */
+    --c-ink: 245 236 215;          /* #F5ECD7 crème */
+    --c-burnt: 255 145 66;         /* #FF9142 oranje, teal erop 5,9:1 */
+    --c-burnt-hover: 255 168 102;  /* #FFA866 */
+    --c-wanted: 255 158 114;       /* #FF9E72 */
+    --c-mustard: 242 190 74;       /* #F2BE4A */
+    --c-mustard-hover: 247 204 110;
+    --c-onmustard: 12 53 54;       /* teal op mosterd: 7,8:1 */
+    --c-olive: 156 211 166;        /* #9CD3A6 mintgroen */
+    --c-vinyl: 10 22 22;           /* plaat blijft (bijna) zwart */
+    --dot: rgba(245, 236, 215, 0.06);
+    --shadow-rgb: 0, 0, 0;
+    --scroll-track: #134545; --scroll-thumb: #2E6463; --scroll-thumb-hover: #DDD2B8;
+    --stamp-bought-border: #9CD3A6; --stamp-bought-text: #B4E0BC; --stamp-bought-bg: rgba(12, 53, 54, 0.94);
+    --stamp-wanted-border: #FF9142; --stamp-wanted-text: #FFAD7A; --stamp-wanted-bg: rgba(12, 53, 54, 0.94);
+    --stamp-borrowed-border: #F2BE4A; --stamp-borrowed-text: #F5CB6E; --stamp-borrowed-bg: rgba(12, 53, 54, 0.94);
+    --font-sans: "Work Sans", system-ui, sans-serif;
+    --font-serif: "Josefin Sans", "Work Sans", sans-serif;
+    --font-mono: "DM Mono", ui-monospace, monospace;
+}
+[data-thema="jazz"] .font-serif { font-weight: 700; }
+/* Wu Tang: antraciet met zacht geel als accent en zilvergrijze tekst (21-12: iets minder scherp). Altijd donker.
+   Statussen: Gezocht geel, Gekocht lichtgrijs, Geleend grijs.
+   Contrast nagerekend (WCAG, minimaal 4,5:1): zilvergrijs op antraciet 10,5:1 (op kaart 8,9:1), bijtekst 7,1:1 (6,0:1),
+   geel 11,8:1 (op kaart 10,1:1), antraciet op de gele knop 11,8:1, grijs 5,4:1 (4,6:1), lichtgrijs 13,7:1. */
+[data-thema="wutang"] {
+    --c-paper: 28 29 33;           /* #1C1D21 antraciet */
+    --c-cardboard: 39 42 48;       /* #272A30 */
+    --c-walnut: 164 168 176;       /* #A4A8B0 grijze bijtekst */
+    --c-ink: 201 204 209;          /* #C9CCD1 zilvergrijs */
+    --c-burnt: 255 212 20;         /* #FFD414 geel, antraciet erop 11,8:1 */
+    --c-burnt-hover: 255 224 92;   /* #FFE05C */
+    --c-wanted: 255 212 20;        /* Gezocht: geel */
+    --c-mustard: 142 146 154;      /* Geleend: grijs #8E929A */
+    --c-mustard-hover: 162 166 174;
+    --c-onmustard: 28 29 33;
+    --c-olive: 230 232 235;        /* Gekocht: lichtgrijs #E6E8EB */
+    --c-vinyl: 10 10 12;
+    --dot: rgba(255, 212, 20, 0.04);
+    --shadow-rgb: 0, 0, 0;
+    --scroll-track: #272A30; --scroll-thumb: #43474F; --scroll-thumb-hover: #FFD414;
+    --stamp-bought-border: #E6E8EB; --stamp-bought-text: #E6E8EB; --stamp-bought-bg: rgba(28, 29, 33, 0.94);
+    --stamp-wanted-border: #FFD414; --stamp-wanted-text: #FFD414; --stamp-wanted-bg: rgba(28, 29, 33, 0.94);
+    --stamp-borrowed-border: #8E929A; --stamp-borrowed-text: #B4B8BF; --stamp-borrowed-bg: rgba(28, 29, 33, 0.94);
+    --font-sans: "Archivo", system-ui, sans-serif;
+    --font-serif: "Bebas Neue", "Archivo", sans-serif;
+    --font-mono: "Archivo", system-ui, sans-serif;
+}
+/* Schakelaars: wit bolletje op geel in plaats van wit op wit */
+[data-thema="wutang"] .menu-switch:checked { background: rgb(var(--c-burnt)); }
+[data-thema="wutang"] .font-serif { font-weight: 400; letter-spacing: 0.03em; }
+[data-thema="wutang"] .font-mono { font-weight: 800; letter-spacing: 0.06em; }

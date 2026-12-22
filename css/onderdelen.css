@@ -1,0 +1,158 @@
+/* De Platenbak: Menu, filterpaneel, indrukken en de knoppenrijen. */
+
+/* ===== Menu ===== */
+.menu-switch {
+    appearance: none; -webkit-appearance: none;
+    width: 51px; height: 31px; border-radius: 9999px; margin: 0;
+    background: rgb(var(--c-walnut) / 0.28); position: relative; cursor: pointer;
+    transition: background-color .2s ease;
+}
+.menu-switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 9999px;
+    background: #FFFDF8; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s ease;
+}
+.menu-switch:checked { background: rgb(var(--c-olive)); }
+.menu-switch:checked::after { transform: translateX(20px); }
+.menu-switch:disabled { opacity: .45; cursor: not-allowed; }
+.menu-switch:focus-visible { outline: 3px solid rgb(var(--c-burnt)); outline-offset: 2px; }
+.thema-btn[aria-checked="true"] .thema-swatch { box-shadow: 0 0 0 3px rgb(var(--c-paper)), 0 0 0 5px rgb(var(--c-ink)); }
+#auth-modal:not(.hidden) .menu-sheet { animation: menuSheetUp .32s cubic-bezier(.22, 1, .36, 1); }
+@media (min-width: 640px) {
+    #auth-modal:not(.hidden) .menu-sheet { animation: menuFadeIn .2s ease-out; }
+}
+.menu-page.menu-in-fwd { animation: menuPageFwd .26s cubic-bezier(.22, 1, .36, 1); }
+.menu-page.menu-in-back { animation: menuPageBack .26s cubic-bezier(.22, 1, .36, 1); }
+@keyframes menuSheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes menuFadeIn { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes menuPageFwd { from { transform: translateX(36px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes menuPageBack { from { transform: translateX(-36px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    #auth-modal:not(.hidden) .menu-sheet, .menu-page.menu-in-fwd, .menu-page.menu-in-back { animation: none; }
+    .menu-switch, .menu-switch::after { transition: none; }
+}
+
+/* Lichtere bijtekst (walnoot op 55-60%) haalt op donker en in de nieuwe thema's geen 4,5:1; daar iets voller. */
+:is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .text-walnut\/55,
+:is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .text-walnut\/60,
+:is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .placeholder\:text-walnut\/55::placeholder,
+:is([data-kleur="donker"], [data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) .placeholder\:text-walnut\/60::placeholder {
+    color: rgb(var(--c-walnut) / 0.8);
+}
+/* Nieuwe thema's: alle lichtere bijtekst iets voller, zodat ook kleine tekst 4,5:1 haalt. */
+:is([data-thema="bon"], [data-thema="jazz"], [data-thema="wutang"]) :is(.text-walnut\/70, .text-walnut\/75, .text-walnut\/80, .text-walnut\/55, .text-walnut\/60, footer) {
+    color: rgb(var(--c-walnut) / 0.92);
+}
+/* De plaat zelf is zwart: op een donkere ondergrond een dun randje zodat hij loskomt. */
+[data-kleur="donker"] .vinyl-disc {
+    box-shadow: 0 0 0 1px rgba(242, 235, 221, 0.10), 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+/* Hoezen altijd op volle kleur: geen filter, geen dimmen in donkere modus. */
+[data-kleur="donker"] img { filter: none; }
+
+/* ===== Filterpaneel ===== */
+/* Tikgebied van minstens 44x44 px, ook als de knop zelf kleiner oogt (zoals in de filterrij). */
+.tik-44 { position: relative; }
+.tik-44::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+#facet-modal:not(.hidden) .facet-sheet { animation: menuSheetUp .32s cubic-bezier(.22, 1, .36, 1); }
+@media (min-width: 640px) {
+    #facet-modal:not(.hidden) .facet-sheet { animation: menuFadeIn .2s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #facet-modal:not(.hidden) .facet-sheet { animation: none; }
+}
+.facet-chip[aria-pressed="true"] { background-color: rgb(var(--c-walnut)); border-color: rgb(var(--c-walnut)); color: rgb(var(--c-paper)); }
+.facet-chip[aria-pressed="true"] .facet-count { color: rgb(var(--c-paper) / 0.8); }
+
+/* ===== Indrukken (button press): knop veert kort naar 95% en terug; kaarten en brede knoppen 97%.
+   Werkt met de losse eigenschap "scale", zodat bestaande transforms (zoals verschuiven) blijven werken. */
+.druk-in { animation: drukIn .09s ease-out forwards; }
+.druk-in.druk-zacht { animation-name: drukInZacht; }
+.druk-uit { animation: drukUit .32s cubic-bezier(.34, 1.56, .64, 1); }
+.druk-uit.druk-zacht { animation-name: drukUitZacht; }
+@keyframes drukIn { from { scale: 1; } to { scale: .95; } }
+@keyframes drukInZacht { from { scale: 1; } to { scale: .97; } }
+@keyframes drukUit { from { scale: .95; } to { scale: 1; } }
+@keyframes drukUitZacht { from { scale: .97; } to { scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .druk-in, .druk-uit { animation: none; }
+}
+
+/* ===== Schuivende markering in knoppenrijen (segmentknoppen) =====
+   Elke rij met data-seg krijgt één losse markering (.seg-thumb) die naar de gekozen knop schuift.
+   De knop zelf houdt zijn kleurklassen (bg-walnut enz.), maar die achtergrond wordt hier doorzichtig
+   zodra de markering klaarstaat. Zonder JavaScript blijft alles zoals het was. */
+[data-seg] { position: relative; isolation: isolate; }
+[data-seg] > :not(.seg-thumb) { position: relative; z-index: 1; }
+.seg-thumb {
+    position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+    background-color: rgb(var(--c-walnut));
+    box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12);
+    transition: transform .32s cubic-bezier(.22, 1, .36, 1), width .32s cubic-bezier(.22, 1, .36, 1),
+                height .32s cubic-bezier(.22, 1, .36, 1), background-color .32s ease, opacity .15s ease;
+    will-change: transform, width;
+}
+.seg-thumb.seg-direct { transition: none; }
+[data-seg].seg-klaar > :is(.bg-walnut, .bg-wanted, .bg-olive, .bg-mustard, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]) {
+    background-color: transparent !important; box-shadow: none !important;
+}
+[data-seg] > button { transition-property: color, background-color, opacity; transition-duration: .25s; }
+@media (prefers-reduced-motion: reduce) {
+    .seg-thumb { transition: none; }
+}
+
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+body {
+    background-color: rgb(var(--c-paper));
+    color: rgb(var(--c-ink));
+    background-image: radial-gradient(var(--dot) 1px, transparent 0);
+    background-size: 20px 20px;
+}
+
+.vinyl-card-wrapper {
+    perspective: 1000px;
+}
+
+.vinyl-disc {
+    background:
+        radial-gradient(circle at center, #D95D39 0%, #D95D39 17%, #161412 18%, #26221F 26%, #141210 34%, #24201D 43%, #141210 52%, #221E1B 62%, #141210 72%);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateX(0%) rotate(0deg);
+}
+
+.vinyl-disc::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 10%;
+    height: 10%;
+    background: rgb(var(--c-paper));
+    border-radius: 9999px;
+    transform: translate(-50%, -50%);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+}
+
+.vinyl-card:hover .vinyl-disc,
+.vinyl-card:active .vinyl-disc {
+    transform: translateX(10%) rotate(48deg);
+}
+
+.album-sleeve {
+    box-shadow:
+        0 10px 18px -5px rgba(var(--shadow-rgb), 0.28),
+        0 2px 6px -1px rgba(var(--shadow-rgb), 0.15);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.vinyl-card:hover .album-sleeve,
+.vinyl-card:active .album-sleeve {
+    transform: translateY(-2px);
+    box-shadow:
+        0 16px 24px -6px rgba(var(--shadow-rgb), 0.34),
+        0 4px 10px -2px rgba(var(--shadow-rgb), 0.18);
+}
