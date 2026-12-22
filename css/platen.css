@@ -13,7 +13,7 @@
     grid-template-areas: "cover" "head" "actions" "info";
     gap: 1rem;
 }
-.detail-cover { grid-area: cover; width: 11rem; justify-self: center; }
+.detail-cover { grid-area: cover; width: min(100%, 24rem); justify-self: center; }
 .detail-head { grid-area: head; text-align: center; min-width: 0; }
 .detail-actions { grid-area: actions; min-width: 0; }
 .detail-info { grid-area: info; min-width: 0; }
@@ -159,7 +159,6 @@
 .detail-layout.hoes-om .hoes-voor { visibility: hidden; }
 .detail-cover { transition: width .5s cubic-bezier(.3, .7, .2, 1); }
 .detail-layout { transition: grid-template-columns .5s cubic-bezier(.3, .7, .2, 1); }
-.detail-layout.hoes-groot .detail-cover { width: min(100%, 24rem); }
 @media (min-width: 640px) {
     .detail-layout.hoes-groot { grid-template-columns: 20rem minmax(0, 1fr); }
     .detail-layout.hoes-groot .detail-cover { width: 20rem; }
