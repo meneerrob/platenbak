@@ -685,6 +685,9 @@
             background-color: rgb(var(--c-paper)); border: 2px solid rgb(var(--c-walnut) / 0.3);
             box-shadow: 0 25px 50px -12px rgba(var(--shadow-rgb), 0.35);
         }
+        /* Rij "Meer van deze artiest" onderaan de details */
+        .meer-rij { scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+        .meer-rij::-webkit-scrollbar { display: none; }
         .cover-flight {
             pointer-events: none;
             transform-origin: 0 0;
@@ -996,7 +999,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-21h (zoekpagina zonder randje)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22a (meer van deze artiest)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2446,6 +2449,7 @@
 
         // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
         const RELEASES = [
+            { versie: '2026-12-22a', regels: ['Meer van deze artiest: andere albums onderaan de details, met + Gezocht', 'Een nieuwe plaat vliegt naar Gezocht als je hem toevoegt'] },
             { versie: '2026-12-21h', regels: ['Zoekpagina: je bak schemert niet meer door onder het toetsenbord'] },
             { versie: '2026-12-21g', regels: ['Plaat toevoegen op de telefoon is nu een eigen zoekpagina, met Annuleer', 'Scrol door de resultaten en het toetsenbord gaat weg'] },
             { versie: '2026-12-21f', regels: ['Plaat toevoegen op de telefoon: het scherm springt niet meer weg tijdens het typen'] },
@@ -4168,7 +4172,10 @@
             };
         }
 
-        async function previewSearchResult(resultIndex) {
+        let voorbeeldVanuit = null; // record-id als het voorbeeld uit "Meer van deze artiest" komt
+
+        async function previewSearchResult(resultIndex, vanuitId = null) {
+            voorbeeldVanuit = vanuitId;
             const item = lastApiSearchResults[resultIndex];
             if (!item) return;
 
@@ -4194,6 +4201,7 @@
                 </div>
             `;
             modal.classList.remove('hidden');
+            body.scrollTop = 0;
 
             const details = await fetchSearchResultDetails(item);
             item._cachedDetails = details;
@@ -4293,7 +4301,7 @@
                                 data-action="back-to-results"
                                 class="w-full py-2 px-4 rounded-xl text-xs font-semibold text-walnut hover:bg-walnut/10 border border-walnut/25 transition cursor-pointer"
                             >
-                                &larr; Terug naar zoekresultaten
+                                &larr; ${vanuitId ? 'Terug' : 'Terug naar zoekresultaten'}
                             </button>
                         </div>
 
@@ -4334,6 +4342,10 @@
         }
 
         function backToSearchResults() {
+            if (voorbeeldVanuit && state.records.some(r => r.id === voorbeeldVanuit)) {
+                openDetailBovenaan(voorbeeldVanuit);
+                return;
+            }
             stopAudioPreview();
             document.getElementById('detail-modal').classList.add('hidden');
             document.getElementById('search-modal').classList.remove('hidden');
@@ -4343,7 +4355,211 @@
             await addAlbumFromSearchIndex(resultIndex, btnElement, true);
         }
 
-        async function addAlbumFromSearchIndex(resultIndex, btnElement, goDirectlyToDetail = true) {
+        // De hoes die hoort bij een toevoegknop: in de zoekresultaten, het voorbeeld, Plato of "Meer van deze artiest".
+        function hoesBijKnop(knop) {
+            if (!knop) return null;
+            const kaart = knop.closest('[data-hoes-kaart], [data-action="preview-result"]');
+            return kaart ? kaart.querySelector('img') : document.querySelector('#detail-modal-body .detail-cover img');
+        }
+
+        // Zet een nieuwe plaat bij Gezocht. De hoes vliegt naar de tab en bij de landing gaat de teller omhoog.
+        // `sluit` maakt de vensters dicht, nadat de beginplek van de hoes is gemeten.
+        async function zetInBakMetVlucht(record, hoesImg, sluit) {
+            const van = hoesImg && isElementVisible(hoesImg) ? hoesImg.getBoundingClientRect() : null;
+            const src = hoesImg ? (hoesImg.currentSrc || hoesImg.src) : '';
+            const uitMeerRij = Boolean(hoesImg && hoesImg.closest('#meer-van-artiest'));
+            const actief = document.activeElement;
+            if (actief && /^(INPUT|TEXTAREA)$/.test(actief.tagName)) actief.blur();
+            if (sluit) sluit();
+
+            state.records.unshift(record);
+            const opslaan = saveRecords();
+            render();
+            vliegNaarGezocht(src, van);
+            const open = state.records.find(r => r.id === state.activeDetailRecordId);
+            if (open) renderMeerVanArtiest(open);
+            // In "Meer van deze artiest" zie je het vinkje al; een melding zou daar over de knoppen vallen.
+            if (!uitMeerRij) showToast(`"${record.album}" staat bij Gezocht.`, 'success', {
+                actionLabel: 'Bekijk',
+                undoCallback: () => {
+                    closePlatoModal();
+                    document.getElementById('search-modal').classList.add('hidden');
+                    openDetailModal(record.id);
+                }
+            });
+            await opslaan;
+        }
+
+        function vliegNaarGezocht(src, van) {
+            const tab = document.querySelector('.status-tab[data-status="wanted"]');
+            if (!src || !van || !tab || !canAnimateCover()) return;
+            // Tijdens typen is de tabbalk op de telefoon weggeschoven: zet hem direct terug, anders meten we de verkeerde plek.
+            const balk = tab.parentElement;
+            if (document.body.classList.contains('typt')) {
+                balk.style.transition = 'none';
+                document.body.classList.remove('typt');
+                void balk.offsetWidth;
+                balk.style.transition = '';
+            }
+            const doel = tab.getBoundingClientRect();
+            const eind = 26; // grootte van de hoes bij de landing
+            const dx = doel.left + doel.width / 2 - eind / 2 - van.left;
+            // Op de computer kan de tab boven beeld staan: dan vliegt de hoes net het scherm uit.
+            const dy = Math.max(-80, doel.top + doel.height / 2 - eind / 2) - van.top;
+            const schaal = eind / van.width;
+
+            const kopie = document.createElement('img');
+            kopie.src = src;
+            kopie.alt = '';
+            kopie.setAttribute('aria-hidden', 'true');
+            kopie.className = 'cover-flight';
+            kopie.style.cssText = `position:fixed;z-index:60;margin:0;max-width:none;object-fit:cover;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.35);left:${van.left}px;top:${van.top}px;width:${van.width}px;height:${van.height}px`;
+            document.body.appendChild(kopie);
+
+            // De teller telt pas bij de landing op.
+            const teller = document.getElementById('count-wanted');
+            const aantal = () => state.records.filter(isWantedRecord).length;
+            teller.textContent = Math.max(0, aantal() - 1);
+
+            const vlucht = kopie.animate([
+                { transform: 'translate(0, 0) scale(1)', opacity: 1, easing: 'cubic-bezier(.3, 0, .6, 1)' },
+                { transform: `translate(${dx * 0.12}px, ${dy * 0.12 - 18}px) scale(${1 - (1 - schaal) * 0.15})`, opacity: 1, offset: 0.25, easing: 'cubic-bezier(.45, 0, .3, 1)' },
+                { transform: `translate(${dx}px, ${dy}px) scale(${schaal})`, opacity: 1, offset: 0.93 },
+                { transform: `translate(${dx}px, ${dy}px) scale(${schaal * 0.6})`, opacity: 0 }
+            ], { duration: 750, fill: 'forwards' });
+            const geland = () => {
+                kopie.remove();
+                teller.textContent = aantal();
+                tab.animate(
+                    [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }],
+                    { duration: 320, easing: 'ease-out' }
+                );
+            };
+            vlucht.finished.then(geland, geland);
+        }
+
+        // =====================================================================
+        // MEER VAN DEZE ARTIEST (RIJ ONDERAAN DE DETAILS, UIT ITUNES)
+        // =====================================================================
+        const meerCache = new Map(); // artiest -> albums; alleen in het geheugen
+        const MEER_MAX = 20;
+
+        // Gelijke uitgaven krijgen dezelfde sleutel: "Animals" = "Animals (2018 Remix)". Live blijft apart.
+        function albumSleutel(titel) {
+            const live = /[([][^)\]]*\blive\b/i.test(String(titel || ''));
+            const kaal = String(titel || '').replace(/\s+-\s+(EP|Single)$/i, '');
+            return (normalizeForMatch(kaal) || kaal.toLowerCase().trim()) + (live ? '|live' : '');
+        }
+
+        async function fetchArtiestId(record) {
+            const wil = normalizeForMatch(record.artist);
+            if (isItunesCollectionId(record.collectionId)) {
+                for (const land of ['&country=NL', '']) {
+                    const data = await fetchItunesData(`https://itunes.apple.com/lookup?id=${record.collectionId}${land}`);
+                    const hit = ((data && data.results) || []).find(r => r.artistId && normalizeForMatch(r.artistName) === wil);
+                    if (hit) return hit.artistId;
+                }
+            }
+            const data = await fetchItunesData(`https://itunes.apple.com/search?term=${encodeURIComponent(record.artist)}&country=NL&entity=musicArtist&attribute=artistTerm&limit=10`);
+            const hit = ((data && data.results) || []).find(r => r.artistId && normalizeForMatch(r.artistName) === wil);
+            return hit ? hit.artistId : null;
+        }
+
+        async function fetchMeerVanArtiest(record) {
+            const artistId = await fetchArtiestId(record);
+            if (!artistId) return [];
+            const data = await fetchItunesData(`https://itunes.apple.com/lookup?id=${artistId}&entity=album&country=NL&limit=200`);
+            const perAlbum = new Map();
+            ((data && data.results) || []).forEach(r => {
+                if (r.wrapperType !== 'collection' || !r.collectionId || !r.collectionName) return;
+                if (r.trackCount < 3 || / - Single$/i.test(r.collectionName)) return;
+                const sleutel = albumSleutel(r.collectionName);
+                const vorige = perAlbum.get(sleutel);
+                // Van dubbele uitgaven blijft de kortste titel over: meestal de gewone plaat.
+                if (!vorige || r.collectionName.length < vorige.collectionName.length) {
+                    perAlbum.set(sleutel, { ...r, source: 'itunes' });
+                }
+            });
+            return [...perAlbum.values()];
+        }
+
+        function toonMeerVanArtiest(record) {
+            const artiest = normalizeForMatch(record.artist);
+            if (cloudState.sharedViewUid || !artiest || /^(variousartists?|various|diverseartiesten|diversen)$/.test(artiest)) return;
+            if (meerCache.has(artiest)) { renderMeerVanArtiest(record); return; }
+            fetchMeerVanArtiest(record).then(albums => {
+                meerCache.set(artiest, albums);
+                if (state.activeDetailRecordId === record.id) renderMeerVanArtiest(record);
+            }).catch(err => console.warn('Kon andere albums niet ophalen:', err));
+        }
+
+        function renderMeerVanArtiest(record) {
+            const vak = document.getElementById('meer-van-artiest');
+            if (!vak) return;
+            const artiest = normalizeForMatch(record.artist);
+            const dezeSleutel = albumSleutel(record.album);
+            const inBak = new Map();
+            state.records.forEach(r => {
+                if (normalizeForMatch(r.artist) === artiest) inBak.set(albumSleutel(r.album), r);
+            });
+            const kaarten = (meerCache.get(artiest) || [])
+                .map((item, idx) => ({ item, idx, sleutel: albumSleutel(item.collectionName) }))
+                .filter(({ item, sleutel }) => sleutel !== dezeSleutel && String(item.collectionId) !== String(record.collectionId))
+                .slice(0, MEER_MAX);
+            vak.classList.toggle('hidden', kaarten.length === 0);
+            if (kaarten.length === 0) return;
+
+            const oudeRij = vak.querySelector('.meer-rij');
+            const scrollLinks = oudeRij ? oudeRij.scrollLeft : 0;
+            vak.innerHTML = `
+                <h4 class="font-mono text-xs font-bold uppercase tracking-wider text-walnut mb-2">Meer van ${escapeHtml(record.artist)}</h4>
+                <div class="meer-rij flex gap-3 overflow-x-auto pb-1">
+                    ${kaarten.map(({ item, idx, sleutel }) => {
+                        const eigen = inBak.get(sleutel) || state.records.find(r => String(r.collectionId) === String(item.collectionId));
+                        const titel = escapeHtml(item.collectionName);
+                        const hoes = escapeHtml(sanitizeImageUrl(String(item.artworkUrl100 || '').replace('100x100bb', '300x300bb')));
+                        const data = `data-artiest="${escapeHtml(artiest)}" data-idx="${idx}" data-van="${escapeHtml(record.id)}"`;
+                        const open = eigen ? `data-action="meer-open" data-id="${escapeHtml(eigen.id)}"` : `data-action="meer-bekijk" ${data}`;
+                        return `
+                            <div data-hoes-kaart class="w-28 shrink-0 flex flex-col">
+                                <button type="button" ${open} aria-label="Bekijk ${titel}" class="block w-28 text-left cursor-pointer">
+                                    <img src="${hoes}" alt="" loading="lazy" onerror="this.onerror=null;this.src=FALLBACK_COVER" class="w-28 h-28 rounded-xl object-cover bg-vinyl/10 shadow-sm">
+                                    <span class="mt-1.5 text-xs font-bold text-ink leading-tight line-clamp-2">${titel}</span>
+                                    <span class="block font-mono text-[11px] text-walnut mt-0.5">${escapeHtml(extractYear(item.releaseDate) || '')}</span>
+                                </button>
+                                <div class="mt-auto pt-1.5">
+                                    ${eigen
+                                        ? `<button type="button" data-action="meer-open" data-id="${escapeHtml(eigen.id)}" class="w-full min-h-[44px] px-1 rounded-xl text-xs font-bold bg-olive/15 text-olive border border-olive/30 cursor-pointer">✓ ${getRecordStatusBadge(eigen).label}</button>`
+                                        : `<button type="button" data-action="meer-add" ${data} aria-label="${titel} op Gezocht zetten" class="w-full min-h-[44px] px-1 rounded-xl text-xs font-bold bg-burnt hover:bg-burnt-hover text-paper transition cursor-pointer">+ Gezocht</button>`}
+                                </div>
+                            </div>`;
+                    }).join('')}
+                </div>`;
+            vak.querySelector('.meer-rij').scrollLeft = scrollLinks;
+        }
+
+        // De zoekfuncties werken met een plek in lastApiSearchResults; zet het album daar achteraan bij.
+        function meerAlsZoekresultaat(el) {
+            const item = (meerCache.get(el.dataset.artiest) || [])[Number(el.dataset.idx)];
+            return item ? lastApiSearchResults.push(item) - 1 : -1;
+        }
+
+        async function voegMeerToe(el) {
+            const plek = meerAlsZoekresultaat(el);
+            const vanId = el.dataset.van;
+            if (plek < 0) return;
+            await addAlbumFromSearchIndex(plek, el, false);
+            const record = state.records.find(r => r.id === vanId);
+            if (record && state.activeDetailRecordId === vanId) renderMeerVanArtiest(record);
+        }
+
+        function openDetailBovenaan(recordId) {
+            stopAudioPreview();
+            openDetailModal(recordId);
+            document.getElementById('detail-modal-body').scrollTop = 0;
+        }
+
+        async function addAlbumFromSearchIndex(resultIndex, btnElement, sluitVensters = true) {
             if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
             const item = lastApiSearchResults[resultIndex];
             if (!item) return;
@@ -4352,7 +4568,7 @@
             const alreadyExisting = state.records.find(r => String(r.collectionId) === String(collectionId));
             if (alreadyExisting) {
                 showToast('Deze LP staat al in je platenbak.', 'info');
-                if (goDirectlyToDetail) {
+                if (sluitVensters) {
                     stopAudioPreview();
                     document.getElementById('search-modal').classList.add('hidden');
                     openDetailModal(alreadyExisting.id);
@@ -4387,24 +4603,12 @@
                 addedAt: Date.now()
             };
 
-            state.records.unshift(newRecord);
-            await saveRecords();
-            render();
-
-            if (goDirectlyToDetail) {
+            await zetInBakMetVlucht(newRecord, hoesBijKnop(btnElement), () => {
+                if (!sluitVensters) return;
                 stopAudioPreview();
                 document.getElementById('search-modal').classList.add('hidden');
-                openDetailModal(newRecord.id);
-                showToast(`"${newRecord.album}" toegevoegd — je kunt nu meteen details aanpassen.`);
-                return;
-            }
-
-            if (btnElement) {
-                btnElement.textContent = '✓ In bak';
-                btnElement.className = 'px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 bg-olive/20 text-olive border border-olive/30 cursor-default';
-            }
-
-            showToast(`"${newRecord.album}" toegevoegd aan je platenbak!`);
+                document.getElementById('detail-modal').classList.add('hidden');
+            });
         }
 
         // =====================================================================
@@ -5105,7 +5309,7 @@
                 : `<button type="button" data-action="plato-add" data-id="${escapeHtml(String(it.id))}" class="w-full py-1.5 px-2 rounded-lg text-[11px] font-bold bg-burnt hover:bg-burnt-hover text-paper transition cursor-pointer">+ Gezocht</button>`;
 
             return `
-                <div class="flex flex-col bg-cardboard/60 border border-walnut/20 rounded-2xl overflow-hidden min-w-0">
+                <div data-hoes-kaart class="flex flex-col bg-cardboard/60 border border-walnut/20 rounded-2xl overflow-hidden min-w-0">
                     <a href="${escapeHtml(platoUrl)}" target="_blank" rel="noopener" class="relative block aspect-square bg-vinyl" title="Bekijk bij Plato">
                         <img src="${escapeHtml(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.onerror=null;this.src=FALLBACK_COVER;">
                         ${isNew ? '<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-burnt text-paper font-mono text-[10px] font-bold uppercase">Nieuw</span>' : ''}
@@ -5203,11 +5407,9 @@
                 addedAt: Date.now()
             };
 
-            state.records.unshift(newRecord);
-            await saveRecords();
-            render();
+            const opslaan = zetInBakMetVlucht(newRecord, hoesBijKnop(btn));
             renderPlatoModal();
-            showToast(`"${newRecord.album}" staat nu in je Gezocht-bak.`);
+            await opslaan;
         }
 
         function searchPlatoOffer(offerId) {
@@ -5232,6 +5434,12 @@
             'add-result': (el) => addAlbumFromSearchIndex(Number(el.dataset.idx), el, true),
             'confirm-add-preview': (el) => confirmAddFromPreview(Number(el.dataset.idx), el),
             'back-to-results': () => backToSearchResults(),
+            'meer-add': (el) => voegMeerToe(el),
+            'meer-open': (el) => openDetailBovenaan(el.dataset.id),
+            'meer-bekijk': (el) => {
+                const plek = meerAlsZoekresultaat(el);
+                if (plek >= 0) { stopAudioPreview(); previewSearchResult(plek, el.dataset.van); }
+            },
             'feedback-toggle-read': (el) => toggleFeedbackRead(el.dataset.id, el.dataset.read === 'true'),
             'feedback-delete': (el) => deleteFeedbackItem(el.dataset.id),
             'toggle-shop-menu': (el) => {
@@ -5788,11 +5996,13 @@
             const record = state.records.find(r => r.id === recordId);
             if (!record) return;
 
-            state.activeDetailRecordId = recordId;
-
             const modal = document.getElementById('detail-modal');
             const body = document.getElementById('detail-modal-body');
             const headerActions = document.getElementById('detail-header-actions');
+            // Zelfde plaat opnieuw getekend (status, tracklist): de rij onderaan blijft op zijn plek staan.
+            const oudeMeerRij = state.activeDetailRecordId === recordId ? body.querySelector('.meer-rij') : null;
+            const meerScroll = oudeMeerRij ? oudeMeerRij.scrollLeft : 0;
+            state.activeDetailRecordId = recordId;
 
             const safeId = escapeHtml(record.id);
             const safeArtist = escapeHtml(record.artist);
@@ -6012,12 +6222,17 @@
                                 ${tracksHtml}
                             </div>
                         </div>
+
+                        <div id="meer-van-artiest" class="hidden mt-4 pt-3 border-t border-walnut/20"></div>
                     </div>
                 </div>
             `;
 
             modal.classList.remove('hidden');
             if (tracksLoading) loadTracksForDetail(record);
+            toonMeerVanArtiest(record);
+            const meerRij = body.querySelector('.meer-rij');
+            if (meerRij) meerRij.scrollLeft = meerScroll;
         }
 
         // =====================================================================
