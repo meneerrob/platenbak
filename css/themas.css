@@ -125,7 +125,7 @@
     --scroll-track: #302720; --scroll-thumb: #5E4E40; --scroll-thumb-hover: #B9A991;
     --stamp-bought-border: #8FC0A6; --stamp-bought-text: #F1E5CF; --stamp-bought-bg: rgba(27, 68, 51, 0.96);
     --stamp-wanted-border: #FF5C9E; --stamp-wanted-text: #FF7DB0; --stamp-wanted-bg: rgba(33, 27, 24, 0.95);
-    --stamp-borrowed-border: #211B18; --stamp-borrowed-text: #211B18; --stamp-borrowed-bg: rgba(255, 92, 158, 0.96);
+    --stamp-borrowed-border: #D9A066; --stamp-borrowed-text: #E6B684; --stamp-borrowed-bg: rgba(33, 27, 24, 0.95);
 }
 [data-thema="bon"][data-kleur="donker"] :is(.bg-burnt, .hover\:bg-burnt:hover, .bg-burnt-hover).text-paper { color: rgb(var(--c-paper)); }
 [data-thema="bon"][data-kleur="donker"] .text-burnt { color: #FF7DB0; }
