@@ -999,7 +999,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22a (meer van deze artiest)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22b (Plato: altijd direct toevoegen)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2449,6 +2449,7 @@
 
         // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
         const RELEASES = [
+            { versie: '2026-12-22b', regels: ['Plato: + Gezocht zet elke aanbieding direct in je bak, ook verzamelalbums'] },
             { versie: '2026-12-22a', regels: ['Meer van deze artiest: andere albums onderaan de details, met + Gezocht', 'Een nieuwe plaat vliegt naar Gezocht als je hem toevoegt'] },
             { versie: '2026-12-21h', regels: ['Zoekpagina: je bak schemert niet meer door onder het toetsenbord'] },
             { versie: '2026-12-21g', regels: ['Plaat toevoegen op de telefoon is nu een eigen zoekpagina, met Annuleer', 'Scrol door de resultaten en het toetsenbord gaat weg'] },
@@ -4485,7 +4486,7 @@
 
         function toonMeerVanArtiest(record) {
             const artiest = normalizeForMatch(record.artist);
-            if (cloudState.sharedViewUid || !artiest || /^(variousartists?|various|diverseartiesten|diversen)$/.test(artiest)) return;
+            if (cloudState.sharedViewUid || !artiest || normalizeArtist(record.artist) === 'various') return;
             if (meerCache.has(artiest)) { renderMeerVanArtiest(record); return; }
             fetchMeerVanArtiest(record).then(albums => {
                 meerCache.set(artiest, albums);
@@ -5102,12 +5103,18 @@
                 .replace(/[^a-z0-9]+/g, '');
         }
 
+        // Plato schrijft "Various", iTunes "Various Artists" of "Verschillende artiesten": voor het vergelijken hetzelfde.
+        function normalizeArtist(naam) {
+            const kaal = normalizeForMatch(naam);
+            return /^(variousartists?|verschillendeartiesten|diverseartiesten|diversen)$/.test(kaal) ? 'various' : kaal;
+        }
+
         // Zoekt een plaat uit je eigen bak die bij een aanbieding past.
         // De index wordt per weergave één keer opgebouwd, zodat honderden kaarten snel blijven.
         function buildRecordMatchIndex(records = state.records) {
             const index = new Map();
             records.forEach(r => {
-                const artist = normalizeForMatch(r.artist);
+                const artist = normalizeArtist(r.artist);
                 if (!artist) return;
                 if (!index.has(artist)) index.set(artist, []);
                 index.get(artist).push({ album: normalizeForMatch(r.album), record: r });
@@ -5117,7 +5124,7 @@
 
         function findRecordForOffer(offer, index = buildRecordMatchIndex()) {
             const title = normalizeForMatch(offer.t);
-            const candidates = index.get(normalizeForMatch(offer.a));
+            const candidates = index.get(normalizeArtist(offer.a));
             if (!title || !candidates) return null;
             const hit = candidates.find(({ album }) =>
                 album === title || (album.length >= 4 && title.length >= 4 && (album.startsWith(title) || title.startsWith(album))));
@@ -5329,8 +5336,8 @@
                 </div>`;
         }
 
-        // Zoekt de plaat via de barcode in iTunes (met tracklist). Lukt dat niet,
-        // dan opent het gewone zoekvenster zodat je zelf de juiste versie kiest.
+        // Zoekt de plaat in iTunes (met tracklist): eerst op barcode, dan op artiest en titel.
+        // Staat hij daar niet, dan komt hij met de gegevens en de hoes van Plato in je bak.
         async function addPlatoOffer(offerId, btn) {
             if (cloudState.sharedViewUid) { showToast('Dit is een alleen-lezen weergave.', 'info'); return; }
             const offer = platoState.byId.get(String(offerId));
@@ -5357,27 +5364,30 @@
             }
 
             // Geen barcode: zoek op artiest en titel en neem alleen een exacte match.
+            // Plato kapt lange titels af ("... to Fleetwood M"); dan is een gelijk begin genoeg.
             if (!itunesAlbum) {
-                const wantArtist = normalizeForMatch(offer.a);
-                const wantTitle = normalizeForMatch(cleanSearchText(offer.t) || offer.t);
+                const titel = cleanSearchText(offer.t) || offer.t;
+                const wantArtist = normalizeArtist(offer.a);
+                const wantTitle = normalizeForMatch(titel);
+                const afgekapt = String(offer.t).length >= 50;
+                // Bij een afgekapte titel houdt het laatste, halve woord de zoekopdracht tegen.
+                const zoekTitel = afgekapt ? titel.replace(/\s+\S+$/, '') : titel;
+                const term = encodeURIComponent(wantArtist === 'various' ? zoekTitel : `${offer.a} ${zoekTitel}`);
+                const past = (r) => {
+                    if (!r.collectionId || normalizeArtist(r.artistName) !== wantArtist) return false;
+                    const gevonden = normalizeForMatch(r.collectionName);
+                    return gevonden === wantTitle || (afgekapt && gevonden.startsWith(wantTitle));
+                };
                 try {
-                    const term = encodeURIComponent(`${offer.a} ${cleanSearchText(offer.t) || offer.t}`);
-                    const data = await fetchItunesData(`https://itunes.apple.com/search?term=${term}&country=NL&entity=album&limit=15`);
-                    const results = Array.isArray(data.results) ? data.results : [];
-                    itunesAlbum = results.find(r => r.collectionId
-                        && normalizeForMatch(r.artistName) === wantArtist
-                        && normalizeForMatch(r.collectionName) === wantTitle) || null;
-                } catch (e) { /* dan het zoekvenster */ }
+                    for (const country of ['NL', 'US']) {
+                        const data = await fetchItunesData(`https://itunes.apple.com/search?term=${term}&country=${country}&entity=album&limit=15`);
+                        itunesAlbum = (Array.isArray(data.results) ? data.results : []).find(past) || null;
+                        if (itunesAlbum) break;
+                    }
+                } catch (e) { /* dan met de gegevens van Plato */ }
             }
 
-            if (!itunesAlbum) {
-                if (btn) { btn.disabled = false; btn.textContent = '+ Gezocht'; }
-                searchPlatoOffer(offerId);
-                showToast('Kies de juiste versie uit de zoekresultaten.', 'info');
-                return;
-            }
-
-            const already = state.records.find(r => String(r.collectionId) === String(itunesAlbum.collectionId));
+            const already = itunesAlbum && state.records.find(r => String(r.collectionId) === String(itunesAlbum.collectionId));
             if (already) {
                 closePlatoModal();
                 openDetailModal(already.id);
@@ -5385,7 +5395,21 @@
                 return;
             }
 
-            const details = await fetchSearchResultDetails({ ...itunesAlbum, source: 'itunes' });
+            const details = itunesAlbum
+                ? await fetchSearchResultDetails({ ...itunesAlbum, source: 'itunes' })
+                : {
+                    collectionId: '',
+                    artist: offer.a || 'Onbekende artiest',
+                    album: offer.t || 'Onbekend album',
+                    artwork: offer.img,
+                    releaseDate: '',
+                    releaseYear: offer.y ? String(offer.y) : '',
+                    genre: '',
+                    copyright: '',
+                    totalDurationMs: 0,
+                    explicit: false,
+                    tracks: []
+                };
             const priceNote = offer.p ? `Plato-aanbieding ${formatEuro(offer.p)} (${formatPlatoDate(platoState.meta && platoState.meta.runDate)})` : '';
             const newRecord = {
                 id: 'lp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
