@@ -685,6 +685,22 @@
             background-color: rgb(var(--c-paper)); border: 2px solid rgb(var(--c-walnut) / 0.3);
             box-shadow: 0 25px 50px -12px rgba(var(--shadow-rgb), 0.35);
         }
+        /* Omdraaiende hoes: voorkant = hoes, achterkant = tracklist. De hoes groeit mee, zodat de lijst leesbaar is.
+           Geen backface/preserve-3d (hapert in Safari met een scrollende lijst): halverwege de draai wisselen de kanten. */
+        .hoes-draai { position: relative; aspect-ratio: 1 / 1; }
+        .hoes-achter { display: none; }
+        .detail-layout.hoes-om .hoes-achter { display: flex; }
+        .detail-layout.hoes-om .hoes-voor { visibility: hidden; }
+        .detail-cover { transition: width .5s cubic-bezier(.3, .7, .2, 1); }
+        .detail-layout { transition: grid-template-columns .5s cubic-bezier(.3, .7, .2, 1); }
+        .detail-layout.hoes-groot .detail-cover { width: min(100%, 24rem); }
+        @media (min-width: 640px) {
+            .detail-layout.hoes-groot { grid-template-columns: 20rem minmax(0, 1fr); }
+            .detail-layout.hoes-groot .detail-cover { width: 20rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .detail-cover, .detail-layout { transition: none; }
+        }
         /* Rij "Meer van deze artiest" onderaan de details */
         .meer-rij { scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
         .meer-rij::-webkit-scrollbar { display: none; }
@@ -999,7 +1015,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22b (Plato: altijd direct toevoegen)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22c (hoes draait om)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2449,6 +2465,7 @@
 
         // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
         const RELEASES = [
+            { versie: '2026-12-22c', regels: ['Tik in de details op de hoes: hij draait om en op de achterkant staat de tracklist'] },
             { versie: '2026-12-22b', regels: ['Plato: + Gezocht zet elke aanbieding direct in je bak, ook verzamelalbums'] },
             { versie: '2026-12-22a', regels: ['Meer van deze artiest: andere albums onderaan de details, met + Gezocht', 'Een nieuwe plaat vliegt naar Gezocht als je hem toevoegt'] },
             { versie: '2026-12-21h', regels: ['Zoekpagina: je bak schemert niet meer door onder het toetsenbord'] },
@@ -5458,6 +5475,7 @@
             'add-result': (el) => addAlbumFromSearchIndex(Number(el.dataset.idx), el, true),
             'confirm-add-preview': (el) => confirmAddFromPreview(Number(el.dataset.idx), el),
             'back-to-results': () => backToSearchResults(),
+            'hoes-om': () => draaiHoesOm(),
             'meer-add': (el) => voegMeerToe(el),
             'meer-open': (el) => openDetailBovenaan(el.dataset.id),
             'meer-bekijk': (el) => {
@@ -5807,7 +5825,7 @@
         }
 
         function getDetailCover() {
-            return document.querySelector('#detail-modal-body .detail-cover > div');
+            return document.querySelector('#detail-modal-body .hoes-voor') || document.querySelector('#detail-modal-body .detail-cover > div');
         }
 
         // Kopie van `source` op de plek `atRect`, die beweegt tussen `fromRect` en `toRect`.
@@ -6026,6 +6044,10 @@
             // Zelfde plaat opnieuw getekend (status, tracklist): de rij onderaan blijft op zijn plek staan.
             const oudeMeerRij = state.activeDetailRecordId === recordId ? body.querySelector('.meer-rij') : null;
             const meerScroll = oudeMeerRij ? oudeMeerRij.scrollLeft : 0;
+            // Staat de hoes omgedraaid, dan blijft dat zo als dezelfde plaat opnieuw getekend wordt.
+            const wasOm = state.activeDetailRecordId === recordId && !modal.classList.contains('hidden') && Boolean(body.querySelector('.hoes-om'));
+            const oudeLijst = wasOm ? body.querySelector('.hoes-lijst') : null;
+            const lijstScroll = oudeLijst ? oudeLijst.scrollTop : 0;
             state.activeDetailRecordId = recordId;
 
             const safeId = escapeHtml(record.id);
@@ -6121,17 +6143,32 @@
             }).join('');
 
             body.innerHTML = `
-                <div class="detail-layout">
+                <div class="detail-layout ${wasOm ? 'hoes-groot hoes-om' : ''}">
                     <div class="detail-cover">
-                        <div class="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-vinyl">
-                            <img 
-                                src="${safeArtwork}" 
-                                alt="${safeAlbum}" 
-                                onerror="this.onerror=null;this.src=FALLBACK_COVER"
-                                class="w-full h-full object-contain"
-                            >
-                            <div class="sleeve-wear absolute inset-0"></div>
+                        <div class="hoes-draai">
+                            <div data-action="hoes-om" class="hoes-voor absolute inset-0 rounded-2xl overflow-hidden shadow-lg bg-vinyl cursor-pointer">
+                                <img 
+                                    src="${safeArtwork}" 
+                                    alt="${safeAlbum}" 
+                                    onerror="this.onerror=null;this.src=FALLBACK_COVER"
+                                    class="w-full h-full object-contain"
+                                >
+                                <div class="sleeve-wear absolute inset-0"></div>
+                            </div>
+                            <div class="hoes-achter absolute inset-0 flex-col rounded-2xl overflow-hidden shadow-lg bg-cardboard border border-walnut/25">
+                                <div data-action="hoes-om" class="shrink-0 px-3.5 py-2.5 border-b border-walnut/20 flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="font-mono text-xs font-bold uppercase tracking-wider text-walnut">Tracklist${tracks.length ? ` (${tracks.length})` : ''}</span>
+                                    ${hasAnyPreview ? '<span class="text-[11px] text-walnut">▶ 30 sec</span>' : ''}
+                                </div>
+                                <div class="hoes-lijst flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-walnut/10 p-1">
+                                    ${tracksHtml}
+                                </div>
+                            </div>
                         </div>
+                        <button type="button" data-action="hoes-om" aria-expanded="${wasOm}" class="hoes-knop mt-1 w-full min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-walnut hover:bg-walnut/10 transition cursor-pointer">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0012.3 2.5L20 15M4 9l2.2-2.5A7 7 0 0118.5 9"/></svg>
+                            <span>${wasOm ? 'Terug naar de hoes' : 'Bekijk tracklist'}</span>
+                        </button>
                     </div>
 
                     <div class="detail-head">
@@ -6233,20 +6270,6 @@
                             ` : ''}
                         </div>
 
-                        <div class="mt-4 pt-3 border-t border-walnut/20">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="font-mono text-xs font-bold uppercase tracking-wider text-walnut">
-                                    Tracklist (${tracks.length})
-                                </span>
-                                ${hasAnyPreview ? `
-                                    <span class="text-[11px] text-walnut/70">Klik op ▶ voor 30s preview</span>
-                                ` : ''}
-                            </div>
-                            <div class="divide-y divide-walnut/10 bg-cardboard/40 rounded-2xl p-1.5">
-                                ${tracksHtml}
-                            </div>
-                        </div>
-
                         <div id="meer-van-artiest" class="hidden mt-4 pt-3 border-t border-walnut/20"></div>
                     </div>
                 </div>
@@ -6254,9 +6277,39 @@
 
             modal.classList.remove('hidden');
             if (tracksLoading) loadTracksForDetail(record);
+            const lijst = body.querySelector('.hoes-lijst');
+            if (lijst) lijst.scrollTop = lijstScroll;
             toonMeerVanArtiest(record);
             const meerRij = body.querySelector('.meer-rij');
             if (meerRij) meerRij.scrollLeft = meerScroll;
+        }
+
+        // Draait de hoes in de details om: hoes <-> tracklist.
+        function draaiHoesOm() {
+            const layout = document.querySelector('#detail-modal-body .detail-layout');
+            const hoes = layout && layout.querySelector('.hoes-draai');
+            if (!hoes || hoes.dataset.draait) return;
+            const naarAchter = !layout.classList.contains('hoes-om');
+            const wissel = () => {
+                layout.classList.toggle('hoes-om', naarAchter);
+                const knop = layout.querySelector('.hoes-knop');
+                knop.setAttribute('aria-expanded', String(naarAchter));
+                knop.querySelector('span').textContent = naarAchter ? 'Terug naar de hoes' : 'Bekijk tracklist';
+            };
+            layout.classList.toggle('hoes-groot', naarAchter);
+            document.getElementById('detail-modal-body').scrollTo({ top: 0, behavior: canAnimateCover() ? 'smooth' : 'auto' });
+            if (!canAnimateCover()) { wissel(); return; }
+
+            hoes.dataset.draait = '1';
+            const kant = naarAchter ? 1 : -1;
+            const stand = (graden) => `perspective(900px) rotateY(${graden * kant}deg)`;
+            hoes.animate([{ transform: stand(0) }, { transform: stand(90) }], { duration: 230, easing: 'ease-in' })
+                .finished.then(() => {
+                    wissel();
+                    return hoes.animate([{ transform: stand(-90) }, { transform: stand(0) }], { duration: 330, easing: 'cubic-bezier(.2, .8, .2, 1)' }).finished;
+                })
+                .catch(() => {})
+                .then(() => { delete hoes.dataset.draait; });
         }
 
         // =====================================================================
