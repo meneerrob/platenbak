@@ -685,6 +685,42 @@
             background-color: rgb(var(--c-paper)); border: 2px solid rgb(var(--c-walnut) / 0.3);
             box-shadow: 0 25px 50px -12px rgba(var(--shadow-rgb), 0.35);
         }
+        /* Bak-weergave: door een kist met hoezen bladeren */
+        :root { --hout: #A9794B; --hout-donker: #8C5F37; --hout-binnen: #5B3E26; }
+        [data-kleur="donker"] { --hout: #6B4A2E; --hout-donker: #533822; --hout-binnen: #2E1F14; }
+        [data-thema="wutang"] { --hout: #3A3C42; --hout-donker: #2C2E33; --hout-binnen: #101114; }
+        .bak-kist {
+            --h: clamp(270px, calc(100vh - 400px), 600px);
+            --m: min(76vw, calc(var(--h) - 92px));
+            position: relative; z-index: 0; isolation: isolate; /* hoezen blijven onder vensters en tabbalk */
+            height: var(--h); overflow: hidden; cursor: grab;
+            touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+        }
+        @supports (height: 100svh) { .bak-kist { --h: clamp(270px, calc(100svh - 400px), 600px); } }
+        @media (max-width: 639px) {
+            /* Ruimte voor de titel, de schuif en de tabbalk onderin */
+            .bak-kist { --h: clamp(270px, calc(100vh - 480px), 600px); }
+            @supports (height: 100svh) { .bak-kist { --h: clamp(270px, calc(100svh - 480px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 600px); } }
+        }
+        .bak-kist:active { cursor: grabbing; }
+        .bak-plaat {
+            position: absolute; left: 50%; bottom: 30px; width: var(--m); height: var(--m); margin-left: calc(var(--m) / -2);
+            transform-origin: 50% 100%; will-change: transform; border-radius: 6px; box-shadow: 0 -3px 12px rgba(0, 0, 0, .35);
+        }
+        .bak-plaat .album-sleeve { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; background: rgb(var(--c-vinyl)); }
+        .bak-plaat .album-sleeve::after { content: ""; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+        .bak-plaat img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+        .bak-bodem { position: absolute; left: calc(50% - var(--m) / 2 - 14px); right: calc(50% - var(--m) / 2 - 14px); bottom: 0; height: calc(var(--m) * .46); background: var(--hout-binnen); }
+        .bak-wand { position: absolute; bottom: 0; width: 20px; height: calc(var(--m) * .5); background: var(--hout-donker); }
+        .bak-wand.links { left: calc(50% - var(--m) / 2 - 30px); border-radius: 6px 0 0 0; }
+        .bak-wand.rechts { right: calc(50% - var(--m) / 2 - 30px); border-radius: 0 6px 0 0; }
+        .bak-voorkant {
+            position: absolute; left: calc(50% - var(--m) / 2 - 30px); right: calc(50% - var(--m) / 2 - 30px); bottom: 0; height: 56px; z-index: 9999;
+            pointer-events: none; border-radius: 6px 6px 0 0; box-shadow: 0 -4px 10px rgba(0, 0, 0, .25);
+            background: linear-gradient(var(--hout) 0 26px, var(--hout-binnen) 26px 29px, var(--hout) 29px);
+        }
+        .bak-tip { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; white-space: nowrap; transition: opacity .3s; }
+        .bak-schuif { accent-color: rgb(var(--c-burnt)); touch-action: none; }
         /* Omdraaiende hoes: voorkant = hoes, achterkant = tracklist. De hoes groeit mee, zodat de lijst leesbaar is.
            Geen backface/preserve-3d (hapert in Safari met een scrollende lijst): halverwege de draai wisselen de kanten. */
         .hoes-draai { position: relative; aspect-ratio: 1 / 1; }
@@ -915,7 +951,7 @@
                             id="local-filter-input"
                             placeholder="Zoek in je bak"
                             aria-label="Zoek in je bak"
-                            class="w-full pl-8 pr-7 py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
+                            class="w-full pl-8 pr-7 placeholder-shown:pr-1 placeholder-shown:text-ellipsis py-1.5 bg-paper border border-walnut/25 rounded-xl text-base sm:text-sm text-ink placeholder:text-walnut/55 focus:outline-none focus:ring-2 focus:ring-mustard"
                         >
                         <button
                             type="button"
@@ -964,6 +1000,11 @@
                         <button id="view-list-btn" type="button" aria-label="Compacte lijstweergave" class="p-1.5 rounded-lg transition cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                            </svg>
+                        </button>
+                        <button id="view-bak-btn" type="button" aria-label="Bak-weergave" class="p-1.5 rounded-lg transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 13h16v7H4zM6 13V9h12v4M8 9V5h8v4"/>
                             </svg>
                         </button>
                     </div>
@@ -1015,7 +1056,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22c (hoes draait om)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22d (bak-weergave)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -2465,6 +2506,7 @@
 
         // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
         const RELEASES = [
+            { versie: '2026-12-22d', regels: ['Nieuwe bak-weergave, naast raster en lijst: trek de hoezen naar je toe en blader door je bak'] },
             { versie: '2026-12-22c', regels: ['Tik in de details op de hoes: hij draait om en op de achterkant staat de tracklist'] },
             { versie: '2026-12-22b', regels: ['Plato: + Gezocht zet elke aanbieding direct in je bak, ook verzamelalbums'] },
             { versie: '2026-12-22a', regels: ['Meer van deze artiest: andere albums onderaan de details, met + Gezocht', 'Een nieuwe plaat vliegt naar Gezocht als je hem toevoegt'] },
@@ -5593,6 +5635,239 @@
             render();
         }
 
+        // =====================================================================
+        // BAK-WEERGAVE: BLADEREN DOOR EEN KIST MET HOEZEN
+        // Er staan nooit meer dan elf hoezen in de pagina, dus ook een grote bak blijft soepel.
+        // =====================================================================
+        const BAK_ACHTER = 7; // zoveel hoezen steken er achter de voorste uit
+        const BAK_VOOR = 2;   // zoveel omgeklapte hoezen liggen er voor
+        const BAK_TIP_KEY = 'platenbak_bak_tip_gezien';
+        const bak = { vak: null, kist: null, pool: [], lijst: [], pos: 0, doel: 0, frame: 0, getoond: '', kenmerk: '' };
+        const klem = (x, min, max) => Math.max(min, Math.min(max, x));
+
+        function bakVoorste() {
+            const nu = klem(Math.round(bak.pos), 0, bak.lijst.length - 1);
+            return bak.pool.find(el => !el.hidden && el.nr === nu) || null;
+        }
+
+        function toonBakWeergave(grid, records) {
+            if (!bak.vak) maakBakWeergave();
+            if (!grid.contains(bak.vak)) {
+                grid.className = '';
+                grid.replaceChildren(bak.vak);
+            }
+            // Zelfde filter en volgorde: blijf bij de plaat waar je was. Anders weer vooraan beginnen.
+            const facetten = Object.values(huidigeFacetKeuze()).map(set => [...set]);
+            const kenmerk = JSON.stringify([cloudState.sharedViewUid, state.statusFilter, state.sortBy, state.localQuery, facetten]);
+            const huidige = bak.lijst[klem(Math.round(bak.doel), 0, Math.max(0, bak.lijst.length - 1))];
+            let plek = 0;
+            if (kenmerk === bak.kenmerk && huidige) {
+                const zelfde = records.findIndex(r => r.id === huidige.id);
+                plek = zelfde >= 0 ? zelfde : klem(Math.round(bak.doel), 0, records.length - 1);
+            }
+            const bezig = bak.frame && plek === bak.doel;
+            bak.kenmerk = kenmerk;
+            bak.lijst = records;
+            bak.getoond = '';
+            const schuif = bak.vak.querySelector('.bak-schuif');
+            schuif.max = records.length - 1;
+            if (!bezig && !bak.sleep) { bakStop(); bak.pos = bak.doel = plek; }
+            tekenBak();
+        }
+
+        function tekenBak() {
+            const n = bak.pool.length;
+            const begin = Math.ceil(bak.pos) - BAK_VOOR - 1;
+            for (let i = begin; i < begin + n; i++) {
+                const el = bak.pool[((i % n) + n) % n];
+                const record = bak.lijst[i];
+                const d = i - bak.pos;
+                if (!record || d < -BAK_VOOR || d > BAK_ACHTER + 1) { el.hidden = true; continue; }
+                el.hidden = false;
+                el.nr = i;
+                el.style.zIndex = 5000 - i;
+                el.dataset.id = record.id;
+                const src = sanitizeImageUrl(record.artwork);
+                if (el.src !== src) {
+                    // Nieuw plaatje in plaats van een andere src: anders zie je even de vorige hoes.
+                    el.src = src;
+                    const img = document.createElement('img');
+                    img.alt = '';
+                    img.draggable = false;
+                    img.decoding = 'async';
+                    img.onerror = () => { img.onerror = null; img.src = FALLBACK_COVER; };
+                    img.src = src;
+                    el.firstElementChild.replaceChildren(img);
+                }
+                if (d >= 0) {
+                    // Staat achter de voorste: iets kleiner, de bovenrand steekt erboven uit
+                    el.style.transform = `perspective(1100px) translateY(${-Math.min(d, 1) * 14 - Math.max(0, d - 1) * 15 - d * 4}px) scale(${1 - Math.min(d, 8) * 0.028}) rotateX(${4 + Math.min(d, 1) * 3}deg)`;
+                    el.style.opacity = klem(BAK_ACHTER + 1 - d, 0, 1);
+                } else {
+                    // Klapt naar je toe en zakt achter de voorkant van de kist
+                    const k = -d;
+                    el.style.transform = `perspective(1100px) translateY(${Math.min(k, 2) * 20}px) scale(${1 - Math.min(k, 1) * 0.2}) rotateX(${4 - Math.min(k, 1) * 76 - Math.max(0, k - 1) * 8}deg)`;
+                    el.style.opacity = klem((BAK_VOOR - k) * 1.4, 0, 1);
+                }
+            }
+            const nu = klem(Math.round(bak.pos), 0, bak.lijst.length - 1);
+            const record = bak.lijst[nu];
+            const sleutel = record ? `${nu}/${bak.lijst.length}/${record.id}` : '';
+            if (!record || sleutel === bak.getoond) return;
+            bak.getoond = sleutel;
+            const badge = getRecordStatusBadge(record);
+            bak.vak.querySelector('.bak-info').innerHTML = `
+                <p class="text-sm sm:text-base font-bold text-ink line-clamp-1">${escapeHtml(record.artist)}</p>
+                <h3 class="font-serif font-normal text-lg sm:text-xl text-walnut leading-snug line-clamp-1">${escapeHtml(record.album)}</h3>
+                <div class="mt-1.5 flex items-center justify-center gap-2 text-xs">
+                    <span class="inline-block px-2 py-0.5 rounded-md font-mono font-bold text-[11px] uppercase ${badge.stampClass}">${badge.label}</span>
+                    ${renderPlatoRecordTag(record, 'list')}
+                </div>`;
+            bak.vak.querySelector('.bak-stand').textContent = `${nu + 1}/${bak.lijst.length}`;
+            const schuif = bak.vak.querySelector('.bak-schuif');
+            if (!bak.schuift) schuif.value = nu;
+            schuif.setAttribute('aria-valuetext', `${record.artist}, ${record.album}`);
+        }
+
+        function bakStop() {
+            cancelAnimationFrame(bak.frame);
+            bak.frame = 0;
+        }
+
+        function bakStap() {
+            const rest = bak.doel - bak.pos;
+            if (Math.abs(rest) < 0.002) {
+                bak.pos = bak.doel;
+                bak.frame = 0;
+                tekenBak();
+                return;
+            }
+            bak.pos += rest * 0.17;
+            tekenBak();
+            bak.frame = requestAnimationFrame(bakStap);
+        }
+
+        function bakNaar(plek) {
+            bak.doel = klem(Math.round(plek), 0, bak.lijst.length - 1);
+            if (!canAnimateCover()) { bakStop(); bak.pos = bak.doel; tekenBak(); return; }
+            // Grote sprong: niet langs alle hoezen ertussen, die zouden allemaal geladen worden.
+            const rest = bak.doel - bak.pos;
+            if (Math.abs(rest) > 16) bak.pos = bak.doel - Math.sign(rest) * 8;
+            if (!bak.frame) bak.frame = requestAnimationFrame(bakStap);
+        }
+
+        function bakTipWeg() {
+            const tip = bak.vak.querySelector('.bak-tip');
+            if (!tip || tip.style.opacity === '0') return;
+            tip.style.opacity = '0';
+            try { localStorage.setItem(BAK_TIP_KEY, '1'); } catch (e) { /* dan volgende keer nog eens */ }
+        }
+
+        function maakBakWeergave() {
+            const vak = document.createElement('div');
+            const knop = 'shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-cardboard border border-walnut/20 text-ink hover:bg-mustard/25 transition cursor-pointer';
+            const pijl = (d) => `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="${d}"/></svg>`;
+            vak.innerHTML = `
+                <div class="bak-kist rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-burnt" tabindex="0" role="group" aria-label="Bak met platen. Pijl omlaag is de volgende plaat, pijl omhoog de vorige, Enter opent de details.">
+                    <div class="bak-bodem"></div><div class="bak-wand links"></div><div class="bak-wand rechts"></div>
+                    <div class="bak-voorkant"></div>
+                    <div class="bak-tip px-3.5 py-2 rounded-xl bg-ink text-paper text-xs font-semibold">Trek de hoes naar je toe</div>
+                </div>
+                <div class="bak-info pt-3 text-center min-h-[92px]" aria-live="polite"></div>
+                <div class="mt-2 mx-auto max-w-lg flex items-center gap-2.5">
+                    <button type="button" class="bak-vorige ${knop}" aria-label="Vorige plaat">${pijl('M5 15l7-7 7 7')}</button>
+                    <input type="range" min="0" value="0" class="bak-schuif flex-1 min-w-0 h-11 cursor-pointer" aria-label="Snel door de bak">
+                    <span class="bak-stand font-mono text-xs font-bold text-walnut text-center min-w-[4.5em]"></span>
+                    <button type="button" class="bak-volgende ${knop}" aria-label="Volgende plaat">${pijl('M19 9l-7 7-7-7')}</button>
+                </div>`;
+            const kist = vak.querySelector('.bak-kist');
+            bak.vak = vak;
+            bak.kist = kist;
+            for (let i = 0; i < BAK_ACHTER + BAK_VOOR + 2; i++) {
+                const el = document.createElement('div');
+                el.className = 'bak-plaat';
+                el.hidden = true;
+                el.innerHTML = '<div class="album-sleeve"></div>';
+                kist.insertBefore(el, kist.querySelector('.bak-voorkant'));
+                bak.pool.push(el);
+            }
+            try { if (localStorage.getItem(BAK_TIP_KEY)) vak.querySelector('.bak-tip').remove(); } catch (e) { /* tip blijft staan */ }
+
+            // Slepen: omlaag = naar je toe = volgende plaat
+            kist.addEventListener('pointerdown', (e) => {
+                if (e.button || bak.sleep) return;
+                bakStop();
+                bak.sleep = { id: e.pointerId, y: e.clientY, pos: bak.pos, spoor: [[e.timeStamp, e.clientY]], ver: 0 };
+                kist.setPointerCapture(e.pointerId);
+            });
+            kist.addEventListener('pointermove', (e) => {
+                const g = bak.sleep;
+                if (!g || e.pointerId !== g.id) return;
+                const dy = e.clientY - g.y;
+                g.ver = Math.max(g.ver, Math.abs(dy));
+                if (g.ver < 6) return;
+                bakTipWeg();
+                g.spoor.push([e.timeStamp, e.clientY]);
+                if (g.spoor.length > 6) g.spoor.shift();
+                bak.pos = klem(g.pos + dy / (kist.clientHeight * 0.28), -0.3, bak.lijst.length - 0.7);
+                tekenBak();
+            });
+            const los = (e) => {
+                const g = bak.sleep;
+                if (!g || e.pointerId !== g.id) return;
+                bak.sleep = null;
+                if (g.ver < 6 && e.type === 'pointerup') { tik(e); return; }
+                const a = g.spoor[0], b = g.spoor[g.spoor.length - 1];
+                const snel = e.timeStamp - b[0] > 80 ? 0 : (b[1] - a[1]) / Math.max(1, b[0] - a[0]); // px per ms
+                let door = snel * Math.abs(snel) * 1.3 + snel * 0.8;
+                if (Math.abs(snel) > 0.25 && Math.abs(door) < 0.55) door = 0.55 * Math.sign(snel);
+                bakNaar(bak.pos + klem(door, -14, 14));
+            };
+            kist.addEventListener('pointerup', los);
+            kist.addEventListener('pointercancel', los);
+            kist.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+            const openVoorste = () => {
+                bakStop();
+                bak.pos = bak.doel = klem(Math.round(bak.pos), 0, bak.lijst.length - 1);
+                tekenBak();
+                const el = bakVoorste();
+                if (el) openDetailAnimated(el.dataset.id, el);
+            };
+            const tik = (e) => {
+                const el = bakVoorste();
+                if (!el) return;
+                const r = el.getBoundingClientRect();
+                if (e.clientX < r.left || e.clientX > r.right) { bakNaar(bak.pos); return; }
+                // Tik op een hoes die erachter uitsteekt: die naar voren halen
+                if (e.clientY < r.top) { bakNaar(Math.round(bak.pos) + klem(Math.ceil((r.top - e.clientY) / 16), 1, BAK_ACHTER)); return; }
+                openVoorste();
+            };
+
+            // Muiswiel: pas aan het begin of eind van de bak scrolt de pagina weer
+            let wiel = 0, wielKlok = 0;
+            kist.addEventListener('wheel', (e) => {
+                if (e.ctrlKey || (e.deltaY < 0 && bak.doel <= 0) || (e.deltaY > 0 && bak.doel >= bak.lijst.length - 1)) return;
+                e.preventDefault();
+                bakTipWeg();
+                wiel += e.deltaMode ? e.deltaY * 30 : e.deltaY;
+                clearTimeout(wielKlok);
+                wielKlok = setTimeout(() => { wiel = 0; }, 160);
+                const stappen = Math.trunc(wiel / 60);
+                if (stappen) { wiel -= stappen * 60; bakNaar(bak.doel + stappen); }
+            }, { passive: false });
+            kist.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openVoorste(); return; }
+                const stap = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 10, PageUp: -10, Home: -1e5, End: 1e5 }[e.key];
+                if (stap) { e.preventDefault(); bakNaar(bak.doel + stap); }
+            });
+            vak.querySelector('.bak-vorige').addEventListener('click', () => bakNaar(bak.doel - 1));
+            vak.querySelector('.bak-volgende').addEventListener('click', () => bakNaar(bak.doel + 1));
+            const schuif = vak.querySelector('.bak-schuif');
+            schuif.addEventListener('input', () => { bak.schuift = true; bakNaar(Number(schuif.value)); });
+            schuif.addEventListener('change', () => { bak.schuift = false; });
+        }
+
         function render() {
             refreshPlatoMatches();
             const total = state.records.length;
@@ -5619,18 +5894,15 @@
             const sortDot = document.getElementById('sort-active-dot');
             if (sortDot) sortDot.classList.toggle('hidden', state.sortBy === 'newest');
 
-            const gridBtn = document.getElementById('view-grid-btn');
-            const listBtn = document.getElementById('view-list-btn');
-            if (gridBtn && listBtn) {
-                gridBtn.className = state.viewMode === 'grid'
+            ['grid', 'list', 'bak'].forEach(modus => {
+                const knop = document.getElementById(`view-${modus}-btn`);
+                if (!knop) return;
+                const aan = state.viewMode === modus;
+                knop.className = aan
                     ? 'p-1.5 rounded-lg bg-walnut text-paper transition cursor-pointer'
                     : 'p-1.5 rounded-lg text-walnut hover:bg-walnut/10 transition cursor-pointer';
-                gridBtn.setAttribute('aria-pressed', String(state.viewMode === 'grid'));
-                listBtn.setAttribute('aria-pressed', String(state.viewMode === 'list'));
-                listBtn.className = state.viewMode === 'list'
-                    ? 'p-1.5 rounded-lg bg-walnut text-paper transition cursor-pointer'
-                    : 'p-1.5 rounded-lg text-walnut hover:bg-walnut/10 transition cursor-pointer';
-            }
+                knop.setAttribute('aria-pressed', String(aan));
+            });
 
             const grid = document.getElementById('vinyl-grid');
             const emptyState = document.getElementById('empty-state');
@@ -5650,6 +5922,11 @@
 
             emptyState.classList.add('hidden');
             grid.classList.remove('hidden');
+
+            if (state.viewMode === 'bak') {
+                toonBakWeergave(grid, visibleRecords);
+                return;
+            }
 
             if (state.viewMode === 'list') {
                 grid.className = 'flex flex-col gap-2.5';
@@ -5862,6 +6139,9 @@
         const EXPAND_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
         function findCard(recordId) {
+            // In de bak-weergave krimpen de details terug naar de voorste hoes.
+            const voorste = state.viewMode === 'bak' ? bakVoorste() : null;
+            if (voorste) return voorste.dataset.id === recordId ? voorste : null;
             for (const card of document.querySelectorAll('[data-action="open-detail"]')) {
                 if (card.dataset.id === recordId) return card;
             }
@@ -6460,6 +6740,11 @@
             document.getElementById('view-grid-btn').addEventListener('click', () => {
                 state.viewMode = 'grid';
                 localStorage.setItem(VIEW_MODE_KEY, 'grid');
+                render();
+            });
+            document.getElementById('view-bak-btn').addEventListener('click', () => {
+                state.viewMode = 'bak';
+                localStorage.setItem(VIEW_MODE_KEY, 'bak');
                 render();
             });
             document.getElementById('view-list-btn').addEventListener('click', () => {
@@ -7319,7 +7604,7 @@
                 document.addEventListener('touchstart', function (e) {
                     trek = null;
                     if (bezigMetVerversen || e.touches.length !== 1 || window.scrollY > 0 || erIsEenVensterOpen()) return;
-                    if (e.target.closest('header, [data-seg="status"]')) return;
+                    if (e.target.closest('header, [data-seg="status"], .bak-kist, .bak-schuif')) return;
                     trek = { y: e.touches[0].clientY, x: e.touches[0].clientX, afstand: 0 };
                 }, { passive: true });
                 document.addEventListener('touchmove', function (e) {
