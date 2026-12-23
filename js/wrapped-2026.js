@@ -191,7 +191,11 @@
             var gezien = user ? await accountGezien(user.uid) : lokaalGezien();
             if (gezien || open) return;
             // Even wachten, zodat de bak (en Plato) eerst geladen is.
-            setTimeout(function () { if (!open) toon(); }, 1200);
+            // En wachten tot het openingsscherm met vuurwerk (js/feestdagen.js) weg is.
+            setTimeout(function probeer() {
+                if (document.getElementById('feest')) { setTimeout(probeer, 400); return; }
+                if (!open) toon();
+            }, 1200);
         }
     };
 })();

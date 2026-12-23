@@ -1,0 +1,22 @@
+/* De Platenbak: FEESTDAGEN 2026: openingsscherm met vuurwerk. Dit bestand mag vanaf 02-01-2027 weg (zie CLAUDE.md). */
+
+/* Begint precies zoals het vaste opstartscherm van de iPhone (js/telefoon-app.js): zelfde kleur, zelfde plek voor het logo.
+   Daarna wordt het nacht (.nacht) en gaat het vuurwerk af. */
+#feest {
+    position: fixed; inset: 0; z-index: 400; overflow: hidden; cursor: pointer; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    background: rgb(var(--c-paper)); color: rgb(var(--c-ink));
+    transition: background-color .7s ease, color .7s ease, opacity .45s ease;
+}
+#feest.nacht { background: rgb(var(--c-vinyl)); color: #FFF6E3; }
+#feest.weg { opacity: 0; pointer-events: none; }
+#feest canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#feest .f-midden { position: absolute; left: 0; right: 0; top: calc(50% - 102px); padding: 0 16px; text-align: center; }
+#feest img { display: block; width: 120px; height: 120px; margin: 0 auto; border-radius: 27px; }
+#feest .f-naam { margin: 22px 0 0; font: 700 30px/1 var(--font-serif); }
+#feest .f-wens {
+    margin: 16px 0 0; font: 600 25px/1.2 var(--font-serif); color: rgb(var(--c-mustard));
+    opacity: 0; transform: translateY(10px); transition: opacity .7s ease .25s, transform .7s cubic-bezier(.2, .8, .3, 1) .25s;
+}
+[data-thema="wutang"] #feest .f-wens { color: rgb(var(--c-burnt)); }
+#feest.nacht .f-wens { opacity: 1; transform: none; }

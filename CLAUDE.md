@@ -22,3 +22,7 @@ Een nieuw bestand in `css/` of `js/` moet ook in `index.html` staan. Een `const`
 ## Wrapped 2026 weghalen (31-12-2026)
 
 Verwijder `css/wrapped-2026.css`, `js/wrapped-2026.js`, het blok `WRAPPED 2026` onderaan `index.html` en de twee regels met `WRAPPED 2026` in `js/account.js`. Breng daarna een nieuwe versie uit.
+
+## Vuurwerk bij het openen weghalen (vanaf 02-01-2027)
+
+Het openingsscherm "Fijne feestdagen" stopt vanzelf na 1 januari 2027. Verwijder daarna `css/feestdagen.css`, `js/feestdagen.js` en de twee regels met `FEESTDAGEN 2026` in `index.html`. Breng daarna een nieuwe versie uit.

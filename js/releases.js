@@ -2,6 +2,7 @@
 
 // Release notes: bij elke nieuwe versie een blok bovenaan erbij, kort gehouden.
 const RELEASES = [
+    { versie: '2026-12-23a', regels: ['Fijne feestdagen: vuurwerk bij het openen van de app, tot en met 1 januari'] },
     { versie: '2026-12-22g', regels: ['Koffiebar heeft nu ook een donkere versie: kies Licht, Donker of Automatisch bij Weergave'] },
     { versie: '2026-12-22f', regels: ['Grotere hoezen: in het raster en in de details, op telefoon en computer', 'De uitschuivende LP is weg'] },
     { versie: '2026-12-22e', regels: ['Nieuwe versies laden sneller: je telefoon haalt alleen op wat veranderd is'] },

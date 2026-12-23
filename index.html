@@ -133,8 +133,10 @@
     <link rel="stylesheet" href="css/onderdelen.css?v=fdfede59b9">
     <link rel="stylesheet" href="css/platen.css?v=ab97da834a">
     <link rel="stylesheet" href="css/telefoon.css?v=fdff0f4a3a">
+    <link rel="stylesheet" href="css/feestdagen.css?v=b919991a91"> <!-- FEESTDAGEN 2026: regel weg vanaf 02-01-2027 -->
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-burnt selection:text-paper overflow-x-hidden">
+    <script src="js/feestdagen.js?v=7638e61065"></script> <!-- FEESTDAGEN 2026: regel weg vanaf 02-01-2027 -->
 
     <!-- ===================================================================== -->
     <!-- HEADER: PLATENZAAK NAVIGATIEBALK                                      -->
@@ -371,7 +373,7 @@
     <!-- ===================================================================== -->
     <footer class="border-t border-walnut/15 py-4 px-4 text-center text-xs text-walnut/75 font-mono">
         <p id="footer-storage-info">De Platenbak • Gegevens worden lokaal &amp; via Cloud Firestore bewaard • iTunes &amp; MusicBrainz</p>
-        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-22g (Koffiebar donker)</p>
+        <p id="app-version" class="mt-1 text-[10px] text-walnut/55">versie 2026-12-23a (Fijne feestdagen)</p>
     </footer>
 
     <!-- ===================================================================== -->
@@ -901,7 +903,7 @@
     <!-- Gewone scripts die elkaars functies gebruiken: de volgorde is van belang. -->
     <script src="js/basis.js?v=003d897729"></script>
     <script src="js/account.js?v=940590d117"></script>
-    <script src="js/releases.js?v=79e2a4c078"></script>
+    <script src="js/releases.js?v=110b8ac0f3"></script>
     <script src="js/menu.js?v=340b5d9464"></script>
     <script src="js/delen-en-volgen.js?v=99ddfe7e7c"></script>
     <script src="js/vergelijken.js?v=4e2774f9c1"></script>
@@ -929,7 +931,7 @@
     <script src="js/telefoon-app.js?v=441205cdea"></script>
     <!-- ===== WRAPPED 2026 BEGIN: deze twee regels mogen op 31-12-2026 weg, met css/wrapped-2026.css, js/wrapped-2026.js en de twee regels met "WRAPPED 2026" in js/account.js ===== -->
     <link rel="stylesheet" href="css/wrapped-2026.css?v=2f69adbc4b">
-    <script src="js/wrapped-2026.js?v=82f27ecf2b"></script>
+    <script src="js/wrapped-2026.js?v=089444a81f"></script>
     <!-- ===== WRAPPED 2026 EINDE ===== -->
 </body>
 </html>
