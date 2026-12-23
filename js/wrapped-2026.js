@@ -5,7 +5,9 @@
 (function () {
     var JAAR = 2026;
     var TOT = new Date(2026, 11, 31).getTime(); // 31 december 00:00 lokale tijd = einde
-    var LOKAAL_KEY = 'platenbak_wrapped_2026_gezien';
+    // Op 23-12 op Robs verzoek nog één keer voor iedereen: wie Wrapped daarvoor al zag, ziet hem nog eens.
+    var OPNIEUW = Date.UTC(2026, 11, 23, 10, 45);
+    var LOKAAL_KEY = 'platenbak_wrapped_2026_gezien_2';
     var MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
     var gebruiker = null;
     var open = false;
@@ -35,7 +37,7 @@
         try {
             var api = cloudState.firestoreApi;
             var snap = await api.getDoc(api.doc(cloudState.db, 'users', uid, 'settings', 'wrapped2026'));
-            return snap.exists() && snap.data().gezien === true;
+            return snap.exists() && snap.data().gezien === true && Number(snap.data().gezienOp || 0) >= OPNIEUW;
         } catch (e) { return lokaalGezien(); }
     }
 
@@ -188,14 +190,10 @@
             if (!actief() || cloudState.sharedViewUid) return;
             zetMenuRij();
             if (platen2026().length < 3) return;
-            var gezien = user ? await accountGezien(user.uid) : lokaalGezien();
+            var gezien = lokaalGezien() || (user ? await accountGezien(user.uid) : false);
             if (gezien || open) return;
             // Even wachten, zodat de bak (en Plato) eerst geladen is.
-            // En wachten tot het openingsscherm met vuurwerk (js/feestdagen.js) weg is.
-            setTimeout(function probeer() {
-                if (document.getElementById('feest')) { setTimeout(probeer, 400); return; }
-                if (!open) toon();
-            }, 1200);
+            setTimeout(function () { if (!open) toon(); }, 1200);
         }
     };
 })();
